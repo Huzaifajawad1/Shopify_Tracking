@@ -76,3 +76,22 @@ General set-up: use a disposable/pilot shop. Create a shipper profile with a rea
 6. adapters/call-courier.server.ts + UI copy: checkConnection says reachability only; ensure UI does not mark VERIFIED account.
 7. providers.ts: PostEx sourceUrl to the S3 PDF; add signup links for M&P and Trax (sonic.pk) in courierSignupLinks.
 8. No new adapters justified: no official docs for any other courier.
+
+## 2026-12-02 URL refresh (official pages only, nothing signed in to)
+
+Code changes (app/services/couriers/providers.ts, Courier accounts page):
+- Code change items 6 and 7 are closed. Item 6 was already in place (UI labels Call Courier "reachability only"; the check message says it cannot verify the account); no change needed. Item 7: PostEx sourceUrl was already the S3 PDF; signup links added for M&P (info page), Trax (sonic.pk/cod/register), Tranzo and Oshi.
+- TCS sourceUrl is now TCS's own API User Guide, https://envio.tcscourier.com/COD-API-UserManual.pdf (was a GitHub connector). Its hosts and auth, token, label and payment routes match tcs.server.ts. Evidence level kept "secondary" until a UAT check passes. The guide also documents book, cancel, track, cities and reverse booking, which unblocks code change item 2 once UAT credentials exist.
+- New official docs/support links: M&P Swagger (and portal moved to mnpcourier.com/cplight), PostEx, TCS, Leopards, BlueEx, Daewoo and Pakistan Post support pages. M&P Swagger JSON confirms host mnpcourier.com, base path /mycodapi, https.
+- Portals corrected: PostEx /login, Oshi app.oshicourier.pk/login, Tranzo portal.tranzo.pk, Do Deliver /login, BlueEx app.blue-ex.com. Rider's merchantPortal was cleared because withrider.com shows "Coming Soon"; its sourceUrl is now the Shopify listing instead of a news article.
+- Not replaceable (no official document found): Leopards V2 PDF (GitHub copy), Trax/Sonic (Scribd, GitHub), Call Courier (GitHub). Comments added in providers.ts.
+
+Adapter differences seen (adapters not changed):
+- TCS auth: the guide shows GET https://ociconnect.tcscourier.com/auth/api/auth with `clientId` and `clientsecret` in a JSON body (UAT devconnect.tcscourier.com). tcs.server.ts sends them as `clientid`/`clientsecret` query parameters to `auth/api/auth`. Confirm which the server accepts in UAT.
+- PostEx: the guide lists save-shipper-advice/get-shipper-advice under `/service/integration/` (singular "service"), the other routes under `/services/`. Adapter uses `/services/` and does not call those routes.
+- M&P tracking host https://tracking.mulphilog.com.pk/api/ is not in the Swagger JSON (Swagger has /api/Tracking/Ref_Tracking and Consignment_ReferenceNo_Tracking under /mycodapi). Verify against the manual.
+- Leopards base https://merchantapi.leopardscourier.com/api/ answers publicly; no official doc available to compare.
+
+Still unverified: TCS signup form and developer portal content (JavaScript-only); ociconnect/devconnect hosts returned HTTP 502 to a plain page request; app.blue-ex.com and beta.blue-ex.com did not respond from the checking machine; Swyft and Rider have no reachable official site; Trax API path and test host.
+
+2026-12-02 adapter check (no code changed): TCS guide p.4 lists the auth call as GET with a "JSON body", and its table says `clientId` while its own example says `clientid`; fetch cannot send a GET body, so tcs.server.ts stays as is until UAT shows what the server accepts. M&P Swagger Ref_Tracking and Consignment_ReferenceNo_Tracking are GET with query Username/password/Ref_No and an untyped `object` response, too thin to switch tracking; mp.server.ts unchanged.
