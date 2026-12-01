@@ -1,0 +1,68 @@
+// Labels, loadsheets, scan-and-dispatch and courier CSV templates.
+// Plain id columns only: no relations to existing models. Stores no consignee names, phones or addresses.
+model LabelSettings {
+  shop             String   @id
+  format           String   @default("A4_4UP")
+  showLogo         Boolean  @default(false)
+  logoUrl          String   @default("")
+  showProductList  Boolean  @default(true)
+  showOrderNote    Boolean  @default(false)
+  showCodBig       Boolean  @default(true)
+  showShipperPhone Boolean  @default(true)
+  footerText       String   @default("")
+  updatedAt        DateTime @updatedAt
+}
+
+model LoadsheetCounter {
+  shop String @id
+  last Int    @default(0)
+}
+
+model Loadsheet {
+  id           String    @id @default(cuid())
+  shop         String
+  accountId    String
+  provider     String
+  number       String
+  createdBy    String
+  createdAt    DateTime  @default(now())
+  closedAt     DateTime?
+  closedBy     String?
+  handedOverTo String?
+  note         String?
+
+  @@unique([shop, id])
+  @@unique([shop, number])
+  @@index([shop, accountId, closedAt])
+  @@index([shop, createdAt])
+}
+
+model LoadsheetItem {
+  shop           String
+  loadsheetId    String
+  shipmentId     String
+  trackingNumber String
+  codMinor       BigInt
+  pieces         Int
+  scannedAt      DateTime @default(now())
+  scannedBy      String
+
+  @@id([shop, loadsheetId, shipmentId])
+  @@unique([shop, shipmentId])
+  @@unique([shop, loadsheetId, trackingNumber])
+  @@index([shop, loadsheetId, scannedAt])
+}
+
+model CourierCsvTemplate {
+  id        String   @id @default(cuid())
+  shop      String
+  provider  String
+  name      String
+  columns   Json
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([shop, provider, name])
+  @@index([shop])
+}

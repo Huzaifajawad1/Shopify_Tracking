@@ -1,0 +1,15 @@
+model CourierSyncSettings {
+  shop                    String   @id
+  trackingIntervalMinutes Int      @default(60)
+  updatedAt               DateTime @updatedAt
+}
+
+model LabelLogo {
+  shop        String   @id
+  contentType String
+  width       Int
+  height      Int
+  byteSize    Int
+  bytes       Bytes
+  updatedAt   DateTime @updatedAt
+}

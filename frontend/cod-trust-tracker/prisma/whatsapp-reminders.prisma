@@ -1,0 +1,73 @@
+// WhatsApp Cloud API payment reminders for the khata. Plain id columns, no relations to existing models.
+enum WhatsAppReminderSchedule {
+  OFF
+  WEEKLY
+  MONTHLY
+}
+
+enum WhatsAppReminderStatus {
+  SENDING
+  SUBMITTED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  UNKNOWN
+}
+
+model WhatsAppReminderSetting {
+  shop          String                   @id
+  enabled       Boolean                  @default(false)
+  templateName  String
+  language      String
+  intervalHours Int                      @default(72)
+  schedule      WhatsAppReminderSchedule @default(OFF)
+  // WEEKLY: 0 = Monday to 6 = Sunday. MONTHLY: day of month, 1 to 28.
+  scheduleDay   Int                      @default(0)
+  statementLink String?
+  // When true, each Cloud API reminder carries a fresh 7-day statement share link as the 4th variable.
+  includeStatementShare Boolean @default(false)
+  lastWindowKey String?
+  updatedBy     String
+  updatedAt     DateTime                 @updatedAt
+}
+
+model WhatsAppReminderSend {
+  id                String                 @id @default(cuid())
+  shop              String
+  partyId           String
+  windowKey         String
+  trigger           String
+  reminderId        String?
+  status            WhatsAppReminderStatus @default(SENDING)
+  providerMessageId String?
+  senderPhoneId     String?
+  recipientKey      String
+  templateName      String
+  language          String
+  amountMinor       BigInt
+  failureReason     String?
+  failureCode       String?
+  failureDetail     String?
+  statusAt          DateTime?
+  actorId           String
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+
+  @@unique([shop, partyId, windowKey])
+  @@unique([shop, id])
+  @@index([senderPhoneId, providerMessageId])
+  @@index([shop, createdAt])
+  @@index([shop, recipientKey, status])
+}
+
+// Phone number the merchant explicitly saved for automatic reminders. AES-GCM, bound to shop and party.
+model LedgerPartyPhone {
+  shop       String
+  partyId    String
+  ciphertext String
+  savedBy    String
+  savedAt    DateTime @default(now())
+
+  @@id([shop, partyId])
+}

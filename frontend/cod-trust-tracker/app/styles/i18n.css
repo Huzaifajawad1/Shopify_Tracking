@@ -1,0 +1,17 @@
+/* Right-to-left support for Polaris layouts in the Urdu locale. Polaris has no Urdu build, so mirror what we need. */
+.i18n-root[dir="rtl"] { text-align: start; }
+.i18n-root[dir="rtl"] th, .i18n-root[dir="rtl"] td { text-align: start; }
+/* Numeric table cells stay left-to-right and aligned to the end so columns of amounts line up. */
+.i18n-root[dir="rtl"] td.Polaris-DataTable__Cell--numeric, .i18n-root[dir="rtl"] th.Polaris-DataTable__Cell--numeric { text-align: end; direction: ltr; }
+.i18n-root[dir="rtl"] input, .i18n-root[dir="rtl"] select, .i18n-root[dir="rtl"] textarea { text-align: start; }
+/* Inputs that hold numbers, codes, phones or URLs: add dir="ltr" on the element. */
+.i18n-root[dir="rtl"] input[type="number"], .i18n-root[dir="rtl"] input[type="tel"], .i18n-root[dir="rtl"] input[type="url"],
+.i18n-root[dir="rtl"] input[type="email"] { direction: ltr; text-align: start; }
+.i18n-root[dir="rtl"] code, .i18n-root[dir="rtl"] pre { direction: ltr; unicode-bidi: isolate; }
+.i18n-root[dir="rtl"] .Polaris-Page-Header__TitleWrapper { text-align: start; }
+.i18n-root { font-family: inherit; }
+.i18n-root[lang="ur"] { line-height: 1.7; }
+.i18n-switch { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Polaris TextField has no dir prop: keep amount and phone entry left-to-right. */
+.i18n-root[dir="rtl"] input[inputmode="decimal"], .i18n-root[dir="rtl"] input[inputmode="tel"],
+.i18n-root[dir="rtl"] input[inputmode="numeric"] { direction: ltr; text-align: start; }

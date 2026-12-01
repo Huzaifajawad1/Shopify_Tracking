@@ -1,5 +1,7 @@
 # Handoff: Pakistan Shopify operations app (session ending 2 December 2026)
 
+> **Superseded repository layout (later on 2 December 2026):** there is now one repository, `Huzaifajawad1/Shopify_Tracking`, with the app at `frontend/cod-trust-tracker`. A single pull request covers code and docs, and there is no submodule pointer to update. Branch and commit details below are history.
+
 The committed docs hold the detail. Read them in this order, and don't re-derive what they say:
 
 1. `/home/huz/Documents/shopify/CLAUDE.md`: project rules.

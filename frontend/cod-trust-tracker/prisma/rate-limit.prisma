@@ -1,0 +1,13 @@
+/// Fixed-window counters for public endpoints. `key` is an HMAC (never a raw IP or order number).
+/// `shop` is set only on per-order buckets so shop redaction can delete them.
+model RateLimitBucket {
+  key         String   @id
+  scope       String
+  shop        String?
+  count       Int
+  windowStart DateTime
+  expiresAt   DateTime
+
+  @@index([expiresAt])
+  @@index([shop])
+}

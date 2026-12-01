@@ -1,0 +1,74 @@
+.logistics-field {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.logistics-field input:not([type="checkbox"]),
+.logistics-field select,
+.logistics-field textarea {
+  min-height: 2rem;
+  width: 100%;
+  border: 1px solid var(--p-color-border-secondary, #8a8a8a);
+  border-radius: 0.45rem;
+  padding: 0.3rem 0.55rem;
+  background: var(--p-color-bg-surface, #fff);
+  color: var(--p-color-text, #222);
+  font: inherit;
+}
+
+.logistics-field textarea {
+  min-height: 4rem;
+  resize: vertical;
+}
+
+.logistics-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.logistics-form-grid > button {
+  justify-self: start;
+}
+
+.logistics-form-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.logistics-form-fields > .logistics-form-wide,
+.logistics-form-fields > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.logistics-form-fields > button {
+  justify-self: start;
+}
+
+.logistics-field-help {
+  color: var(--p-color-text-secondary, #616161);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+.logistics-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.logistics-table-scroll table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.logistics-table-scroll th,
+.logistics-table-scroll td {
+  border-bottom: 1px solid var(--p-color-border, #ddd);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
