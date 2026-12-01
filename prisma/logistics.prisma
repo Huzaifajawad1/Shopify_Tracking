@@ -1,0 +1,181 @@
+model CourierAccount {
+  id               String     @id @default(cuid())
+  shop             String
+  provider         String
+  label            String
+  status           String     @default("ACTIVE")
+  connectionStatus String     @default("MANUAL")
+  tokenCiphertext  String?
+  lastCheckedAt    DateTime?
+  lastError        String?
+  settings         Json       @default("{}")
+  directBookingEnabled Boolean @default(false)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  shipments        Shipment[]
+  bookingBatches   CourierBookingBatch[]
+
+  @@unique([shop, id, provider])
+  @@unique([shop, provider, label])
+  @@index([shop, status])
+}
+
+model CourierBookingBatch {
+  id            String                @default(uuid())
+  shop          String
+  accountId     String
+  provider      String
+  createdBy     String
+  createdAt     DateTime              @default(now())
+  releasedAt    DateTime?
+  releasedBy    String?
+  releaseReason String?
+  account       CourierAccount        @relation(fields: [shop, accountId, provider], references: [shop, id, provider], onDelete: Cascade)
+  orders        CourierBookingOrder[]
+
+  @@id([shop, id])
+  @@unique([shop, id, accountId])
+  @@index([shop, createdAt])
+}
+
+model CourierBookingOrder {
+  shop             String
+  batchId          String
+  accountId        String
+  orderId          String
+  reservedOrderId  String?
+  bookingReference String
+  currency         String
+  orderValueMinor  BigInt
+  orderName        String
+  destinationCity  String?
+  paymentMethod    String
+  paymentStatus    String
+  resolvedAt       DateTime?
+  shipmentId       String?
+  batch            CourierBookingBatch @relation(fields: [shop, batchId, accountId], references: [shop, id, accountId], onDelete: Cascade)
+  order            MerchantOrder       @relation(fields: [shop, orderId], references: [shop, id], onDelete: Cascade)
+  shipment         Shipment?           @relation(fields: [shop, shipmentId, accountId], references: [shop, id, accountId], onDelete: Cascade)
+
+  @@id([shop, batchId, orderId])
+  @@unique([shop, reservedOrderId])
+  @@index([shop, orderId])
+}
+
+model Shipment {
+  id             String                     @id @default(cuid())
+  shop           String
+  orderId        String
+  provider       String
+  accountId      String
+  trackingNumber String
+  status         String
+  statusAt       DateTime
+  codMinor       BigInt
+  currency       String
+  pieces         Int                        @default(1)
+  dispatchedAt   DateTime?
+  lastPolledAt   DateTime?
+  lastPaymentPolledAt DateTime?
+  createdAt      DateTime                   @default(now())
+  updatedAt      DateTime                   @updatedAt
+  order          MerchantOrder              @relation(fields: [shop, orderId], references: [shop, id], onDelete: Cascade)
+  account        CourierAccount             @relation(fields: [shop, accountId, provider], references: [shop, id, provider])
+  events         ShipmentEvent[]
+  returns        ReturnIntake[]
+  carrierPayment CourierPaymentObservation?
+  trackingShare  TrackingShare?
+  bookingOrders  CourierBookingOrder[]
+
+  @@unique([shop, id])
+  @@unique([shop, id, accountId])
+  @@unique([shop, accountId, trackingNumber])
+  @@index([shop, orderId])
+  @@index([shop, status, statusAt])
+  @@index([shop, createdAt, id])
+  @@index([shop, lastPolledAt])
+  @@index([shop, lastPaymentPolledAt])
+}
+
+model ShipmentEvent {
+  id               String   @id @default(cuid())
+  shop             String
+  shipmentId       String
+  accountId        String
+  eventKey         String
+  source           String
+  status           String
+  rawStatus        String?
+  sourceReference  String?
+  evidenceChecksum String?
+  note             String?
+  actorId          String?
+  applied          Boolean
+  occurredAt       DateTime
+  createdAt        DateTime @default(now())
+  shipment         Shipment @relation(fields: [shop, shipmentId, accountId], references: [shop, id, accountId], onDelete: Cascade)
+
+  @@unique([shop, shipmentId, eventKey])
+  @@index([shop, accountId, occurredAt])
+}
+
+model CourierPaymentObservation {
+  shop              String
+  shipmentId        String
+  accountId         String
+  settledByProvider Boolean
+  settlementDate    String?
+  upfrontReference  String?
+  reserveReference  String?
+  observedAt        DateTime
+  shipment          Shipment @relation(fields: [shop, shipmentId, accountId], references: [shop, id, accountId], onDelete: Cascade)
+
+  @@id([shop, shipmentId, accountId])
+}
+
+model ReturnIntake {
+  id                  String                 @id @default(cuid())
+  shop                String
+  shipmentId          String
+  accountId           String
+  kind                String
+  reference           String
+  status              String                 @default("EXPECTED")
+  expectedPieces      Int
+  receivedPieces      Int?
+  disposition         String?
+  dispositionEvidence String?
+  createdBy           String
+  receivedBy          String?
+  inspectedBy         String?
+  closedBy            String?
+  reason              String
+  inspection          String?
+  noOrderItems        Boolean                @default(false)
+  receivedAt          DateTime?
+  inspectedAt         DateTime?
+  closedAt            DateTime?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  shipment            Shipment               @relation(fields: [shop, shipmentId, accountId], references: [shop, id, accountId], onDelete: Cascade)
+  inspectedItems      ReturnItemInspection[]
+
+  @@unique([shop, id])
+  @@unique([shop, accountId, reference])
+  @@index([shop, status, updatedAt])
+  @@index([shop, shipmentId])
+}
+
+model ReturnItemInspection {
+  shop           String
+  returnId       String
+  externalLineId String
+  title          String
+  sku            String?
+  restock        Int
+  quarantine     Int
+  dispose        Int
+  intake         ReturnIntake @relation(fields: [shop, returnId], references: [shop, id], onDelete: Cascade)
+
+  @@id([shop, returnId, externalLineId])
+}

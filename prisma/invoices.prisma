@@ -1,0 +1,86 @@
+// B2B invoices (Bill book) and shareable khata statement links. Money is BigInt minor units.
+// Party and ledger links are plain id columns (no Prisma relations), always scoped by shop.
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  VOID
+}
+
+// One row per shop and year. The issue transaction increments it, so numbers are gapless and never repeat.
+model InvoiceCounter {
+  shop String
+  year Int
+  next Int  @default(1)
+
+  @@id([shop, year])
+}
+
+model Invoice {
+  id                String        @id @default(cuid())
+  shop              String
+  partyId           String
+  status            InvoiceStatus @default(DRAFT)
+  year              Int?
+  sequence          Int?
+  number            String?
+  issueDate         DateTime?     @db.Date
+  dueOn             DateTime?     @db.Date
+  notes             String        @default("")
+  fbrInvoiceNumber  String        @default("")
+  subtotalMinor     BigInt
+  taxMinor          BigInt
+  totalMinor        BigInt
+  ledgerEntryId     String?
+  voidLedgerEntryId String?
+  voidReason        String        @default("")
+  issuedAt          DateTime?
+  voidedAt          DateTime?
+  createdBy         String
+  issuedBy          String?
+  voidedBy          String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  lines             InvoiceLine[]
+
+  @@unique([shop, id])
+  @@unique([shop, number])
+  @@unique([shop, year, sequence])
+  @@index([shop, status, createdAt])
+  @@index([shop, partyId])
+}
+
+model InvoiceLine {
+  id             String  @id @default(cuid())
+  shop           String
+  invoiceId      String
+  position       Int
+  description    String
+  quantity       Int
+  unitPriceMinor BigInt
+  discountMinor  BigInt  @default(0)
+  taxRateBp      Int     @default(0)
+  netMinor       BigInt
+  taxMinor       BigInt
+  invoice        Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@unique([invoiceId, position])
+  @@index([shop, invoiceId])
+}
+
+// A shareable read-only statement link. Only the SHA-256 digest of the 256-bit token is stored.
+model StatementShare {
+  id           String    @id @default(cuid())
+  shop         String
+  partyId      String
+  digest       String    @unique
+  fromDay      String
+  toDay        String?
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  createdBy    String
+  createdAt    DateTime  @default(now())
+  lastViewedAt DateTime?
+  viewCount    Int       @default(0)
+
+  @@index([shop, partyId, createdAt])
+}

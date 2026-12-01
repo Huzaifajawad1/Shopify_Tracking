@@ -3,19 +3,12 @@ import { authenticate } from "../shopify.server";
 import db from "../db.server";
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-    const { payload, session, topic, shop } = await authenticate.webhook(request);
-    console.log(`Received ${topic} webhook for ${shop}`);
-
-    const current = payload.current as string[];
-    if (session) {
-        await db.session.update({   
-            where: {
-                id: session.id
-            },
-            data: {
-                scope: current.toString(),
-            },
+    const { payload, shop } = await authenticate.webhook(request);
+    if (Array.isArray(payload.current) && payload.current.every((scope: unknown) => typeof scope === "string")) {
+        await db.session.updateMany({
+            where: { shop, isOnline: false },
+            data: { scope: payload.current.join(",") },
         });
     }
-    return new Response();
+    return new Response(null, { status: 204 });
 };

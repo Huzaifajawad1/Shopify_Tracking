@@ -1,0 +1,10 @@
+model TrackingShare {
+  shop       String
+  shipmentId String
+  digest     String   @unique
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  shipment   Shipment @relation(fields: [shop, shipmentId], references: [shop, id], onDelete: Cascade)
+
+  @@id([shop, shipmentId])
+}

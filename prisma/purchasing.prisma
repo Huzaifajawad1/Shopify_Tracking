@@ -1,0 +1,128 @@
+model Supplier {
+  id        String          @id @default(cuid())
+  shop      String
+  name      String
+  nameKey   String
+  createdAt DateTime        @default(now())
+  orders    PurchaseOrder[]
+
+  @@unique([shop, id])
+  @@unique([shop, nameKey])
+}
+
+model PurchaseOrder {
+  id           String              @id @default(cuid())
+  shop         String
+  supplierId   String
+  supplier     Supplier            @relation(fields: [shop, supplierId], references: [shop, id])
+  reference    String
+  locationId   String
+  locationName String
+  status       PurchaseOrderStatus @default(OPEN)
+  paymentTermsDays Int?
+  createdBy    String
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  lines        PurchaseOrderLine[]
+  receipts     PurchaseReceipt[]
+
+  @@unique([shop, id])
+  @@unique([shop, reference])
+  @@index([shop, createdAt, id])
+}
+
+enum PurchaseOrderStatus {
+  OPEN
+  PARTIAL
+  RECEIVED
+  CANCELLED
+}
+
+model PurchaseOrderLine {
+  id              String                @id @default(cuid())
+  shop            String
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder         @relation(fields: [shop, purchaseOrderId], references: [shop, id], onDelete: Cascade)
+  itemId          String
+  itemLabel       String
+  ordered         Int
+  received        Int                   @default(0)
+  unitCostMinor   BigInt?
+  sku             String?
+  receiptLines    PurchaseReceiptLine[]
+
+  @@unique([shop, purchaseOrderId, id])
+  @@unique([shop, purchaseOrderId, itemId])
+}
+
+model PurchaseReceipt {
+  id              String                @id @default(cuid())
+  shop            String
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder         @relation(fields: [shop, purchaseOrderId], references: [shop, id], onDelete: Cascade)
+  reference       String
+  receivedBy      String
+  receivedAt      DateTime              @default(now())
+  lines           PurchaseReceiptLine[]
+
+  @@unique([shop, purchaseOrderId, id])
+  @@unique([shop, purchaseOrderId, reference])
+}
+
+model PurchaseReceiptLine {
+  id              String            @id @default(cuid())
+  shop            String
+  purchaseOrderId String
+  receiptId       String
+  receipt         PurchaseReceipt   @relation(fields: [shop, purchaseOrderId, receiptId], references: [shop, purchaseOrderId, id], onDelete: Cascade)
+  orderLineId     String
+  orderLine       PurchaseOrderLine @relation(fields: [shop, purchaseOrderId, orderLineId], references: [shop, purchaseOrderId, id], onDelete: Cascade)
+  quantity        Int
+
+  @@unique([shop, purchaseOrderId, receiptId, orderLineId])
+  @@index([shop, purchaseOrderId, orderLineId])
+}
+
+// Supplier payables: one row per receipt that has known unit costs. Idempotent on (shop, receiptId).
+// Plain id columns, no relations, so store erasure deletes them explicitly.
+model SupplierPayable {
+  id              String   @id @default(cuid())
+  shop            String
+  supplierId      String
+  purchaseOrderId String
+  receiptId       String
+  amountMinor     BigInt
+  dueOn           DateTime? @db.Date
+  receivedOn      DateTime @db.Date
+  createdAt       DateTime @default(now())
+
+  @@unique([shop, receiptId])
+  @@index([shop, supplierId, receivedOn])
+}
+
+// Payments to a supplier. The nonce makes a retried form post a no-op. Each posts one OUT to the cash book.
+model SupplierPayment {
+  id          String      @id @default(cuid())
+  shop        String
+  supplierId  String
+  amountMinor BigInt
+  paidOn      DateTime    @db.Date
+  method      CashAccount
+  reference   String      @default("")
+  nonce       String
+  createdBy   String
+  createdAt   DateTime    @default(now())
+
+  @@unique([shop, nonce])
+  @@index([shop, supplierId, paidOn])
+}
+
+model StockReorderSetting {
+  id           String @id @default(cuid())
+  shop         String
+  itemId       String
+  locationId   String
+  leadTimeDays Int
+
+  @@unique([shop, itemId, locationId])
+}

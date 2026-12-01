@@ -1,0 +1,24 @@
+model WorkspaceSwitchCode {
+  codeHash        String         @id
+  sourceShop      String
+  sourceActor     String
+  destinationShop String
+  expiresAt       DateTime
+  source          StoreWorkspace @relation(fields: [sourceShop], references: [shop], onDelete: Cascade)
+
+  @@unique([sourceShop, sourceActor])
+  @@index([destinationShop])
+}
+
+model WorkspaceSwitchLink {
+  id         String         @id @default(cuid())
+  leftShop   String
+  leftActor  String
+  rightShop  String
+  rightActor String
+  left       StoreWorkspace @relation("StoreSwitchFrom", fields: [leftShop], references: [shop], onDelete: Cascade)
+  right      StoreWorkspace @relation("StoreSwitchTo", fields: [rightShop], references: [shop], onDelete: Cascade)
+
+  @@unique([leftShop, leftActor, rightShop, rightActor])
+  @@index([rightShop, rightActor])
+}

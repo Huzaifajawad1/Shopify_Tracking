@@ -1,0 +1,43 @@
+import { defineMessages } from "../define";
+
+export const expenses = defineMessages(
+  {
+    title: "Expenses", recordTitle: "Record an expense", category: "Category", chooseCategory: "Choose a category", amountRs: "Amount (Rs)",
+    paidFrom: "Paid from", accCASH: "Cash", accBANK: "Bank", accWALLET: "Wallet (JazzCash, Easypaisa)", noteOptional: "Note (optional)",
+    receiptLabel: "Receipt (JPEG, PNG, WebP or PDF, up to {mb} MB)", recordBtn: "Record expense",
+    postedHelp: "Each expense is posted as money out of the chosen account in the cash book.",
+    recurringTitle: "Monthly recurring expenses", recurringNone: "None yet. Rent and salaries are good candidates.",
+    recurringLine: "{category} · {amount} on day {day} from {since} · {account}", stop: "Stop",
+    dayOfMonth: "Day of month (1 to 28)", firstMonth: "First month", addRecurring: "Add recurring expense",
+    categoriesTitle: "Categories", restore: "Restore", hide: "Hide", newCategory: "New category", addCategory: "Add category",
+    listTitle: "Expenses", totalLine: "Total {amount}", from: "From", to: "To", filter: "Filter", noneInRange: "No expenses in this range.",
+    recurringTag: "recurring", receipt: "Receipt", downloadCsv: "Download expenses CSV", unknownCategory: "Unknown",
+    receiptTooBig: "The receipt must be {mb} MB or smaller.", unknownOperation: "Unknown expense operation.",
+  },
+  {
+    title: "اخراجات", recordTitle: "خرچہ درج کریں", category: "قسم", chooseCategory: "قسم چنیں", amountRs: "رقم (روپے)",
+    paidFrom: "ادائیگی کہاں سے", accCASH: "نقد", accBANK: "بینک", accWALLET: "والیٹ (JazzCash, Easypaisa)", noteOptional: "نوٹ (اختیاری)",
+    receiptLabel: "رسید (JPEG, PNG, WebP یا PDF، زیادہ سے زیادہ {mb} MB)", recordBtn: "خرچہ درج کریں",
+    postedHelp: "ہر خرچہ کیش بک میں چنے ہوئے کھاتے سے نکلنے والی رقم کے طور پر درج ہوتا ہے۔",
+    recurringTitle: "ہر ماہ کے مستقل اخراجات", recurringNone: "ابھی کوئی نہیں۔ کرایہ اور تنخواہیں اس کے لیے اچھی مثالیں ہیں۔",
+    recurringLine: "{category} · {amount} ہر ماہ {day} تاریخ کو، {since} سے · {account}", stop: "بند کریں",
+    dayOfMonth: "مہینے کا دن (1 سے 28)", firstMonth: "پہلا مہینہ", addRecurring: "مستقل خرچہ شامل کریں",
+    categoriesTitle: "اقسام", restore: "بحال کریں", hide: "چھپائیں", newCategory: "نئی قسم", addCategory: "قسم شامل کریں",
+    listTitle: "اخراجات", totalLine: "کل {amount}", from: "از", to: "تک", filter: "فلٹر", noneInRange: "اس مدت میں کوئی خرچہ نہیں۔",
+    recurringTag: "مستقل", receipt: "رسید", downloadCsv: "اخراجات کی CSV ڈاؤن لوڈ کریں", unknownCategory: "نامعلوم",
+    receiptTooBig: "رسید {mb} MB یا اس سے چھوٹی ہونی چاہیے۔", unknownOperation: "نامعلوم اخراجات کی کارروائی۔",
+  },
+  {
+    title: "Akhrajaat", recordTitle: "Kharcha darj karein", category: "Qism", chooseCategory: "Qism chunein", amountRs: "Raqam (rupay)",
+    paidFrom: "Ada'egi kahan se", accCASH: "Naqd", accBANK: "Bank", accWALLET: "Wallet (JazzCash, Easypaisa)", noteOptional: "Note (ikhtiyari)",
+    receiptLabel: "Raseed (JPEG, PNG, WebP ya PDF, ziyada se ziyada {mb} MB)", recordBtn: "Kharcha darj karein",
+    postedHelp: "Har kharcha cash book mein chune hue khate se nikalne wali raqam ke tor par darj hota hai.",
+    recurringTitle: "Har mahine ke mustaqil akhrajaat", recurringNone: "Abhi koi nahin. Kiraya aur tankhwahein iski achi misalein hain.",
+    recurringLine: "{category} · {amount} har mahine {day} tareekh ko, {since} se · {account}", stop: "Band karein",
+    dayOfMonth: "Mahine ka din (1 se 28)", firstMonth: "Pehla mahina", addRecurring: "Mustaqil kharcha shamil karein",
+    categoriesTitle: "Aqsam", restore: "Bahal karein", hide: "Chhupayein", newCategory: "Nayi qism", addCategory: "Qism shamil karein",
+    listTitle: "Akhrajaat", totalLine: "Total {amount}", from: "Az", to: "Tak", filter: "Filter", noneInRange: "Is muddat mein koi kharcha nahin.",
+    recurringTag: "mustaqil", receipt: "Raseed", downloadCsv: "Akhrajaat ki CSV download karein", unknownCategory: "Namaloom",
+    receiptTooBig: "Raseed {mb} MB ya us se chhoti honi chahiye.", unknownOperation: "Namaloom akhrajaat ki karrawai.",
+  },
+);

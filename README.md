@@ -1,225 +1,87 @@
-# Shopify App Template - React Router
+# Pakistan Shopify Operations
 
-This is a template for building a [Shopify app](https://shopify.dev/docs/apps/getting-started) using [React Router](https://reactrouter.com/).  It was forked from the [Shopify Remix app template](https://github.com/Shopify/shopify-app-template-remix) and converted to React Router.
+An embedded Shopify workspace for orders, warehouse operations, courier tracking, returns, customer support, payouts, and reporting. The web application and worker share PostgreSQL. Merchant orders, courier events, reported remittance, and bank settlement have independent states.
 
-Rather than cloning this repo, follow the [Quick Start steps](https://github.com/Shopify/shopify-app-template-react-router#quick-start).
+## Development
 
-Visit the [`shopify.dev` documentation](https://shopify.dev/docs/api/shopify-app-react-router) for more details on the React Router app package.
+Use a supported Node version from `package.json` and a PostgreSQL 17 database. The Docker Compose file starts a local database on port 5433.
 
-## Upgrading from Remix
-
-If you have an existing Remix app that you want to upgrade to React Router, please follow the [upgrade guide](https://github.com/Shopify/shopify-app-template-react-router/wiki/Upgrading-from-Remix).  Otherwise, please follow the quick start guide below.
-
-## Quick start
-
-### Prerequisites
-
-Before you begin, you'll need the following:
-
-1. **Node.js**: [Download and install](https://nodejs.org/en/download/) it if you haven't already.
-2. **Shopify Partner Account**: [Create an account](https://partners.shopify.com/signup) if you don't have one.
-3. **Test Store**: Set up either a [development store](https://help.shopify.com/en/partners/dashboard/development-stores#create-a-development-store) or a [Shopify Plus sandbox store](https://help.shopify.com/en/partners/dashboard/managing-stores/plus-sandbox-store) for testing your app.
-4. **Shopify CLI**: [Download and install](https://shopify.dev/docs/apps/tools/cli/getting-started) it if you haven't already.
-```shell
-npm install -g @shopify/cli@latest
+```bash
+npm ci
+docker compose up -d postgres
+cp .env.example .env
+npm run setup
 ```
 
-### Setup
+Set `OPERATIONS_ENCRYPTION_KEY` with a private base64-encoded 32-byte key. Keep this key consistent across the app and worker and store it outside Git. Losing it invalidates stored provider credentials and Shopify sessions. The SQLite database and migrations from the prototype are preserved separately. Use a new PostgreSQL database for the app.
 
-```shell
-shopify app init --template=https://github.com/Shopify/shopify-app-template-react-router
+Link a Shopify development app and store using `npm run config:link` and `npm run dev`. Configure the Shopify credentials and public app URL the CLI provides. The full preview uses HTTPS for webhooks. Select Customer data in the app's Dev Dashboard access settings to enable Shopify order sync and order webhooks on the development store. The store owner opens the app first and assigns staff roles in Workspace settings. A staff member appears in Team access after visiting the app. [Shopify protected customer data](https://shopify.dev/docs/apps/launch/protected-customer-data)
+
+Shopify CLI starts the web app and background order worker together with the same configuration. If you run the web app outside the CLI, start its worker separately with the same environment. To load a local `.env` file, run the following from the app directory.
+
+```bash
+node --env-file=.env --import tsx scripts/worker.server.ts
 ```
 
-### Local Development
+The Orders page queues the first Shopify backfill and displays its current status. The worker handles authenticated Shopify order notifications. After a successful backfill, it checks for Shopify changes every 15 minutes to recover missed notifications. Failed jobs remain visible and can be requeued from Workspace settings. [Shopify webhook reconciliation](https://shopify.dev/docs/apps/build/webhooks#implement-reconciliation-jobs)
 
-```shell
-shopify app dev
-```
+The Overview page shows progress from the first Shopify order to the first courier handoff and bank match. Staff can record a COD buyer contact outcome in Orders. A decline holds the order, and changes to the synced order can require confirmation again. In Inventory, set a per-item and per-location stock threshold, then open or refresh the watchlist to check live available counts.
 
-Press P to open the URL to your app. Once you click install, you can start development.
+## Verification
 
-Local development is powered by [the Shopify CLI](https://shopify.dev/docs/apps/tools/cli). It logs into your partners account, connects to an app, provides environment variables, updates remote config, creates a tunnel and provides commands to generate extensions.
-
-### Authenticating and querying data
-
-To authenticate and query data you can use the `shopify` const that is exported from `/app/shopify.server.js`:
-
-```js
-export async function loader({ request }) {
-  const { admin } = await shopify.authenticate.admin(request);
-
-  const response = await admin.graphql(`
-    {
-      products(first: 25) {
-        nodes {
-          title
-          description
-        }
-      }
-    }`);
-
-  const {
-    data: {
-      products: { nodes },
-    },
-  } = await response.json();
-
-  return nodes;
-}
-```
-
-This template comes pre-configured with examples of:
-
-1. Setting up your Shopify app in [/app/shopify.server.ts](https://github.com/Shopify/shopify-app-template-react-router/blob/main/app/shopify.server.ts)
-2. Querying data using Graphql. Please see: [/app/routes/app.\_index.tsx](https://github.com/Shopify/shopify-app-template-react-router/blob/main/app/routes/app._index.tsx).
-3. Responding to webhooks. Please see [/app/routes/webhooks.tsx](https://github.com/Shopify/shopify-app-template-react-router/blob/main/app/routes/webhooks.app.uninstalled.tsx).
-
-Please read the [documentation for @shopify/shopify-app-react-router](https://shopify.dev/docs/api/shopify-app-react-router) to see what other API's are available.
-
-## Shopify Dev MCP
-
-This template is configured with the Shopify Dev MCP. This instructs [Cursor](https://cursor.com/), [GitHub Copilot](https://github.com/features/copilot) and [Claude Code](https://claude.com/product/claude-code) and [Google Gemini CLI](https://github.com/google-gemini/gemini-cli) to use the Shopify Dev MCP.  
-
-For more information on the Shopify Dev MCP please read [the  documentation](https://shopify.dev/docs/apps/build/devmcp).
-
-## Deployment
-
-### Application Storage
-
-This template uses [Prisma](https://www.prisma.io/) to store session data, by default using an [SQLite](https://www.sqlite.org/index.html) database.
-The database is defined as a Prisma schema in `prisma/schema.prisma`.
-
-This use of SQLite works in production if your app runs as a single instance.
-The database that works best for you depends on the data your app needs and how it is queried.
-Here’s a short list of databases providers that provide a free tier to get started:
-
-| Database   | Type             | Hosters                                                                                                                                                                                                                               |
-| ---------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| MySQL      | SQL              | [Digital Ocean](https://www.digitalocean.com/products/managed-databases-mysql), [Planet Scale](https://planetscale.com/), [Amazon Aurora](https://aws.amazon.com/rds/aurora/), [Google Cloud SQL](https://cloud.google.com/sql/docs/mysql) |
-| PostgreSQL | SQL              | [Digital Ocean](https://www.digitalocean.com/products/managed-databases-postgresql), [Amazon Aurora](https://aws.amazon.com/rds/aurora/), [Google Cloud SQL](https://cloud.google.com/sql/docs/postgres)                                   |
-| Redis      | Key-value        | [Digital Ocean](https://www.digitalocean.com/products/managed-databases-redis), [Amazon MemoryDB](https://aws.amazon.com/memorydb/)                                                                                                        |
-| MongoDB    | NoSQL / Document | [Digital Ocean](https://www.digitalocean.com/products/managed-databases-mongodb), [MongoDB Atlas](https://www.mongodb.com/atlas/database)                                                                                                  |
-
-To use one of these, you can use a different [datasource provider](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#datasource) in your `schema.prisma` file, or a different [SessionStorage adapter package](https://github.com/Shopify/shopify-api-js/blob/main/packages/shopify-api/docs/guides/session-storage.md).
-
-### Build
-
-Build the app by running the command below with the package manager of your choice:
-
-Using yarn:
-
-```shell
-yarn build
-```
-
-Using npm:
-
-```shell
+```bash
+npm run typecheck
+npm run lint
+npm test
 npm run build
 ```
 
-Using pnpm:
+The database tests use synthetic data. Set both `DATABASE_URL` and `OPERATIONS_TEST_DATABASE_URL` to a disposable migrated test database and set `RUN_FINANCE_DB_TEST=1` to enable the complete suite. Fixtures exercise Shopify and courier responses without calling external accounts. The core rehearsal imports a Shopify order, verifies the pick, dispatches the parcel, records delivery, and closes its payout against a bank credit.
 
-```shell
-pnpm run build
-```
+## Hosting and credentials
 
-## Hosting
+Build the app image, run `npm run preflight` in the deployment environment, then run `npm run setup` as a migration step and start separate web and worker processes against the same database. Preflight validates every variable the app reads, plus `application_url` and `redirect_urls` in `shopify.app.toml`, without printing secret values. It warns when `OPERATIONS_TRUSTED_PROXY_HOPS` is unset in production. The web process exposes `/healthz` for database readiness. Configure the live subscription plans in Shopify. The app reads the subscription state and links the owner to Shopify's plan selection.
 
-When you're ready to set up your app in production, you can follow [our deployment documentation](https://shopify.dev/docs/apps/deployment/web) to host your app on a cloud provider like [Heroku](https://www.heroku.com/) or [Fly.io](https://fly.io/).
+On a Docker host, [compose.production.yaml](compose.production.yaml) runs preflight and migrations before starting the web and worker services. Set `OPERATIONS_IMAGE` to the versioned release image and `OPERATIONS_ENV_FILE` to the host’s secured runtime configuration. Use `docker compose -f compose.production.yaml run --rm --no-deps migrate npm run preflight` to check that configuration without applying migrations. Route the approved public HTTPS domain through the host’s reverse proxy to the loopback web port. Verify database recovery, both running services and Shopify OAuth against that origin before connecting merchants. Review protected customer data access, plans, and the listing in the Shopify Dev Dashboard. [Shopify review checklist](https://shopify.dev/docs/apps/launch/app-store-review/pass-app-review) · [Shopify App Pricing](https://shopify.dev/docs/apps/launch/billing/shopify-app-pricing)
 
-When you reach the step for [setting up environment variables](https://shopify.dev/docs/apps/deployment/web#set-env-vars), you also need to set the variable `NODE_ENV=production`.
+Connect merchant-owned PostEx credentials from Courier accounts. Use the Shipments booking worksheet to prepare a portal batch, then preview and import the assigned waybills. TCS, Leopards and other manual courier accounts can use authorized exports or portal handoffs. Labels, tracking and courier payment observations are separate provider capabilities. Tracking writeback to an existing Shopify fulfillment is optional and requires the store owner to grant the merchant-managed fulfillment scope. Customer tracking links require a public HTTPS app URL.
 
+### Environment variables
 
-## Gotchas / Troubleshooting
+[.env.example](.env.example) lists each one. Required: `DATABASE_URL`, `SHOPIFY_APP_URL`, `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, `SHOPIFY_APP_HANDLE`, `OPERATIONS_ENCRYPTION_KEY`. Recommended: `SCOPES`. Optional: `WHATSAPP_WEBHOOK_SECRET` and `WHATSAPP_WEBHOOK_VERIFY_TOKEN` (both or neither), `OPERATIONS_TRUSTED_PROXY_HOPS` (0 to 3), `SHOP_CUSTOM_DOMAIN`, `PORT`, `HOST`. Set `OPERATIONS_TRUSTED_PROXY_HOPS` to 1 only when exactly one reverse proxy you control overwrites or appends `X-Forwarded-For` (for example nginx `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, or the Caddy default). Never trust it when the app port is reachable directly.
 
-### Database tables don't exist
+### Production checklist
 
-If you get an error like:
+1. Set the production domain. Put the HTTPS origin in `application_url` and `auth.redirect_urls` in `shopify.app.toml` (both still say `https://example.com`) and in `SHOPIFY_APP_URL`. Preflight fails until they match.
+2. Run `npm run preflight` in the deployment environment. Errors block the release. Read the warnings.
+3. Apply migrations with `prisma migrate deploy` only (`npm run setup` or the compose `migrate` service). Never run `migrate dev` or `db push` against production.
+4. Run the worker (`npm run worker`) next to the web process. It books couriers, refreshes tracking and prunes `RateLimitBucket` hourly.
+5. Put one reverse proxy you control in front of the loopback web port. Make it set `X-Forwarded-For`, then set `OPERATIONS_TRUSTED_PROXY_HOPS=1`. Leave it at 0 if the app port can be reached directly. Without it the public tracking lookup uses one shared limit per store.
+6. Run `shopify app deploy` after any change to `shopify.app.toml`, including the scope change that adds the optional `write_orders` and `write_merchant_managed_fulfillment_orders` scopes.
+7. Get protected customer data approval for name, phone and address in the Shopify Dev Dashboard.
+8. Keep direct courier booking off for each account until the connection check and a test booking pass for that account.
+9. Back up PostgreSQL and test a restore before connecting merchants.
 
-```
-The table `main.Session` does not exist in the current database.
-```
+### Courier suite
 
-Create the database for Prisma. Run the `setup` script in `package.json` using `npm`, `yarn` or `pnpm`.
+The [courier suite plan](../../docs/courier-suite-plan.md) lists every courier's capability and evidence. In **Courier accounts**, owners enter each courier's credentials, which are stored as one encrypted record per account. Owners also set the origin city, service type and shipper profile. Direct booking stays off until the owner has run the connection check, made a test booking and turned it on. A courier reply that is unclear during a booking goes to review on Shipments. The app never retries it. **Booking rules**, **City mapping** and the **Shipment log** are linked from Shipments. The auto-booking sweep is off by default.
 
-### Navigating/redirecting breaks an embedded app
+**Scan and dispatch** builds numbered loadsheets from barcode scans and links to **Labels**, which prints A4 or thermal labels with Code 128 barcodes. **Own riders** issues expiring rider links. **Order risk** scores duplicates, address quality and buyer history kept within each store, and stores only HMAC references. Finance staff can use **Courier invoices** and **Khata**, the latter covering customer and supplier ledgers, a cash book and payment reminders. **Courier analytics** reports delivery ratios by courier and city. Branding for the tracking page is set from Customer tracking links.
 
-Embedded apps must maintain the user session, which can be tricky inside an iFrame. To avoid issues:
+Labels, rider pages, CSV exports, risk checks and API booking read buyer contact details from Shopify when they are used, and never store them. These features need protected customer data access for name, phone and address. Order tags need the optional `write_orders` scope, which the owner grants in the app.
 
-1. Use `Link` from `react-router` or `@shopify/polaris`. Do not use `<a>`.
-2. Use `redirect` returned from `authenticate.admin`. Do not use `redirect` from `react-router`
-3. Use `useSubmit` from `react-router`.
+Staff can record inspected item quantities and disposition in Returns, then record the evidence for physical handling and any Shopify stock changes before closing a return. The Shopify returns workbench lists native customer requests and links to the order where authorized staff can approve the return, exchange items or issue a refund. Enable Return actions in Shopify’s current customer accounts and grant the optional `read_returns` scope for return details. [Shopify self-serve returns](https://help.shopify.com/en/manual/fulfillment/managing-orders/returns/self-serve-returns/setup)
 
-This only applies if your app is embedded, which it will be by default.
+In **Stores**, link a second store by creating a ten-minute code in one authenticated Shopify store and redeeming it while signed in to the other store. Each destination opens in Shopify with its own staff permissions.
 
-### Webhooks: shop-specific webhook subscriptions aren't updated
+In **Payments**, finance staff can preview a normalized gateway payout CSV with a masked bank-credit CSV. The preview adds amounts in minor units and checks exact Shopify order references against that store’s prepaid orders. It explains missing order links and why individual payouts have no eligible bank candidate. Bank allocation and period close are available for courier settlements in Finance. Configure the payment gateway in the merchant’s Shopify Payments settings and get the merchant’s report before testing. [Safepay Shopify integration](https://safepay.helpscoutdocs.com/article/125-new-shopify-integration) · [Safepay settlement source](https://safepay.helpscoutdocs.com/article/94-how-settlement-works)
 
-If you are registering webhooks in the `afterAuth` hook, using `shopify.registerWebhooks`, you may find that your subscriptions aren't being updated.  
+For WhatsApp, set up a sender and an approved utility template under Customer support. The app submits confirmations after staff record opt-in. The setup accepts a template with no variables or a single order-reference variable. Configure the same Meta app for `https://your-production-host/webhooks/whatsapp`, with its app secret in `WHATSAPP_WEBHOOK_SECRET`, a separate random `WHATSAPP_WEBHOOK_VERIFY_TOKEN`, and the `messages` subscription for the authorized WhatsApp Business account. Staff can see delivery receipts and encrypted text or button replies that quote a confirmation directly. Verify delivery and a linked reply with an opted-in test recipient. [Meta webhook verification](https://developers.facebook.com/docs/graph-api/webhooks/getting-started/)
 
-Instead of using the `afterAuth` hook declare app-specific webhooks in the `shopify.app.toml` file.  This approach is easier since Shopify will automatically sync changes every time you run `deploy` (e.g: `npm run deploy`).  Please read these guides to understand more:
+In **Workspace settings → Integration status**, owners can check Shopify’s store country and currency, return-detail access, linked stores for their staff account, and delivery and reply evidence for the current WhatsApp configuration.
 
-1. [app-specific vs shop-specific webhooks](https://shopify.dev/docs/apps/build/webhooks/subscribe#app-specific-subscriptions)
-2. [Create a subscription tutorial](https://shopify.dev/docs/apps/build/webhooks/subscribe/get-started?deliveryMethod=https)
+## Release status
 
-If you do need shop-specific webhooks, keep in mind that the package calls `afterAuth` in 2 scenarios:
+The local build and PostgreSQL tests cover the core workflow with synthetic data. The Shopify development preview has authenticated and processed genuine order-created and order-updated webhooks using shop-specific subscriptions. API test order #1002 and storefront test order #1003 were imported automatically. The storefront test used Shopify’s Test payment gateway. Live payment provider behavior, PostEx responses, and WhatsApp template delivery still need their respective rehearsals. Availability varies by merchant account and Shopify plan. Direct bookings and unsupported courier actions use the carrier portal. Warehouse receiving records the physical receipt, with Shopify stock correction as a separate explicit operation.
 
-- After installing the app
-- When an access token expires
-
-During normal development, the app won't need to re-authenticate most of the time, so shop-specific subscriptions aren't updated. To force your app to update the subscriptions, uninstall and reinstall the app. Revisiting the app will call the `afterAuth` hook.
-
-### Webhooks: Admin created webhook failing HMAC validation
-
-Webhooks subscriptions created in the [Shopify admin](https://help.shopify.com/en/manual/orders/notifications/webhooks) will fail HMAC validation. This is because the webhook payload is not signed with your app's secret key.  
-
-The recommended solution is to use [app-specific webhooks](https://shopify.dev/docs/apps/build/webhooks/subscribe#app-specific-subscriptions) defined in your toml file instead.  Test your webhooks by triggering events manually in the Shopify admin(e.g. Updating the product title to trigger a `PRODUCTS_UPDATE`).
-
-### Webhooks: Admin object undefined on webhook events triggered by the CLI
-
-When you trigger a webhook event using the Shopify CLI, the `admin` object will be `undefined`. This is because the CLI triggers an event with a valid, but non-existent, shop. The `admin` object is only available when the webhook is triggered by a shop that has installed the app.  This is expected.
-
-Webhooks triggered by the CLI are intended for initial experimentation testing of your webhook configuration. For more information on how to test your webhooks, see the [Shopify CLI documentation](https://shopify.dev/docs/apps/tools/cli/commands#webhook-trigger).
-
-### Incorrect GraphQL Hints
-
-By default the [graphql.vscode-graphql](https://marketplace.visualstudio.com/items?itemName=GraphQL.vscode-graphql) extension for will assume that GraphQL queries or mutations are for the [Shopify Admin API](https://shopify.dev/docs/api/admin). This is a sensible default, but it may not be true if:
-
-1. You use another Shopify API such as the storefront API.
-2. You use a third party GraphQL API.
-
-If so, please update [.graphqlrc.ts](https://github.com/Shopify/shopify-app-template-react-router/blob/main/.graphqlrc.ts).
-
-### Using Defer & await for streaming responses
-
-By default the CLI uses a cloudflare tunnel. Unfortunately  cloudflare tunnels wait for the Response stream to finish, then sends one chunk.  This will not affect production.
-
-To test [streaming using await](https://reactrouter.com/api/components/Await#await) during local development we recommend [localhost based development](https://shopify.dev/docs/apps/build/cli-for-apps/networking-options#localhost-based-development).
-
-### "nbf" claim timestamp check failed
-
-This is because a JWT token is expired.  If you  are consistently getting this error, it could be that the clock on your machine is not in sync with the server.  To fix this ensure you have enabled "Set time and date automatically" in the "Date and Time" settings on your computer.
-
-### Using MongoDB and Prisma
-
-If you choose to use MongoDB with Prisma, there are some gotchas in Prisma's MongoDB support to be aware of. Please see the [Prisma SessionStorage README](https://www.npmjs.com/package/@shopify/shopify-app-session-storage-prisma#mongodb).
-
-## Resources
-
-React Router:
-
-- [React Router docs](https://reactrouter.com/home)
-
-Shopify:
-
-- [Intro to Shopify apps](https://shopify.dev/docs/apps/getting-started)
-- [Shopify App React Router docs](https://shopify.dev/docs/api/shopify-app-react-router)
-- [Shopify CLI](https://shopify.dev/docs/apps/tools/cli)
-- [Shopify App Bridge](https://shopify.dev/docs/api/app-bridge-library).
-- [Polaris Web Components](https://shopify.dev/docs/api/app-home/polaris-web-components).
-- [App extensions](https://shopify.dev/docs/apps/app-extensions/list)
-- [Shopify Functions](https://shopify.dev/docs/api/functions)
-
-Internationalization:
-
-- [Internationalizing your app](https://shopify.dev/docs/apps/best-practices/internationalization/getting-started)
+See the [full-suite plan](../../docs/full-suite-build-plan.md), [project memory](../../docs/project-memory.md), and [wake-up checklist](../../docs/wake-up-checklist.md) for launch scope, verification, and remaining account tasks.

@@ -1,0 +1,74 @@
+model CourierInvoice {
+  id               String   @id @default(uuid())
+  shop             String
+  accountId        String
+  provider         String
+  invoiceNumber    String
+  periodStart      DateTime @db.Date
+  periodEnd        DateTime @db.Date
+  currency         String   @db.VarChar(3)
+  grossCodMinor    BigInt
+  deliveryChargesMinor BigInt
+  returnChargesMinor   BigInt
+  taxMinor         BigInt
+  otherDeductionsMinor BigInt
+  netPayableMinor  BigInt
+  // Header minus the sum of the imported lines; 0 when the invoice reconciles.
+  differenceMinor  BigInt   @default(0)
+  sourceChecksum   String
+  status           String   @default("DRAFT")
+  disputeNote      String?
+  disputedAt       DateTime?
+  createdBy        String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  lines    CourierInvoiceLine[]
+  payments CourierInvoicePayment[]
+
+  @@unique([shop, id])
+  @@unique([shop, accountId, invoiceNumber])
+  @@index([shop, accountId, status])
+  @@index([shop, periodEnd])
+}
+
+model CourierInvoiceLine {
+  id                  String   @id @default(uuid())
+  shop                String
+  invoiceId           String
+  accountId           String
+  trackingNumber      String
+  shipmentId          String?
+  orderName           String?
+  codMinor            BigInt
+  deliveryChargeMinor BigInt
+  returnChargeMinor   BigInt
+  taxMinor            BigInt
+  lineStatus          String
+  note                String?
+  sourceLine          Int
+
+  invoice CourierInvoice @relation(fields: [shop, invoiceId], references: [shop, id], onDelete: Cascade)
+
+  @@unique([shop, invoiceId, trackingNumber])
+  @@index([shop, accountId, trackingNumber])
+  @@index([shop, lineStatus])
+}
+
+model CourierInvoicePayment {
+  id                String   @id @default(uuid())
+  shop              String
+  invoiceId         String
+  paidOn            DateTime @db.Date
+  amountMinor       BigInt
+  reference         String
+  // Plain id of an imported FinanceBankCredit; null means not bank verified.
+  bankTransactionId String?
+  createdBy         String
+  createdAt         DateTime @default(now())
+
+  invoice CourierInvoice @relation(fields: [shop, invoiceId], references: [shop, id], onDelete: Cascade)
+
+  @@unique([shop, invoiceId, reference])
+  @@index([shop, bankTransactionId])
+}

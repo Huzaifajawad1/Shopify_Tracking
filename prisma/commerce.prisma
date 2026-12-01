@@ -1,0 +1,111 @@
+model MerchantOrder {
+  id                String              @id @default(cuid())
+  shop              String
+  externalId        String
+  name              String
+  source            String
+  currency          String
+  totalMinor        BigInt
+  outstandingMinor  BigInt?
+  paymentMethod     String
+  paymentMethodOverride String?
+  paymentStatus     String
+  readiness         String              @default("PENDING")
+  confirmationRevision Int              @default(0)
+  city              String?
+  orderDate         DateTime
+  sourceUpdatedAt   DateTime
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  gatewayNames      String[]            @default([])
+  fulfillmentStatus String?
+  cancelledAt       DateTime?
+  // Shopify sales channel (ONLINE_STORE, POS, DRAFT, OTHER) and the retail or fulfilment location. Null until re-synced.
+  channel           String?
+  appName           String?
+  locationId        String?
+  locationName      String?
+  refundedMinor     BigInt?
+  lines             MerchantOrderLine[]
+  shipments         Shipment[]
+  courierBookingOrders CourierBookingOrder[]
+  reviewEvents      OrderReviewEvent[]
+  codConfirmations  CodConfirmation[]
+  supportCases      SupportCase[]
+  whatsappDispatch  WhatsAppDispatch[]
+
+  @@unique([shop, externalId])
+  @@unique([shop, id])
+  @@index([shop, orderDate, id])
+  @@index([shop, channel, orderDate])
+  @@index([shop, locationId, orderDate])
+}
+
+model CodConfirmation {
+  id        Int           @id @default(autoincrement())
+  shop      String
+  orderId   String
+  revision  Int
+  outcome   String
+  channel   String
+  actorId   String
+  createdAt DateTime      @default(now())
+  order     MerchantOrder @relation(fields: [shop, orderId], references: [shop, id], onDelete: Cascade)
+
+  @@index([shop, orderId, id])
+}
+
+model OrderReviewEvent {
+  id        String        @id @default(cuid())
+  orderId   String
+  order     MerchantOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  shop      String
+  actorId   String
+  previous  String
+  next      String
+  createdAt DateTime      @default(now())
+
+  @@index([shop, orderId, createdAt])
+}
+
+model MerchantOrderLine {
+  id              String        @id @default(cuid())
+  orderId         String
+  order           MerchantOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  externalId      String
+  variantId       String?
+  title           String
+  sku             String?
+  quantity        Int
+  currentQuantity Int
+  unitPriceMinor  BigInt
+
+  @@unique([orderId, externalId])
+}
+
+model CommerceSettings {
+  shop            String    @id
+  codAliases      String[]  @default([])
+  prepaidAliases  String[]  @default([])
+  syncCursor      String?
+  syncWindowStart DateTime?
+  syncWindowEnd   DateTime?
+  lastSyncedAt    DateTime?
+}
+
+model StockCorrection {
+  shop        String
+  operationId String
+  actorId     String
+  itemId      String
+  locationId  String
+  expected    Int
+  quantity    Int
+  status      String    @default("PENDING")
+  failureCode String?
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  @@id([shop, operationId])
+  @@index([shop, itemId, createdAt])
+}

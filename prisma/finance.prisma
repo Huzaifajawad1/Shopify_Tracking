@@ -1,0 +1,188 @@
+model FinanceRemittanceImport {
+  id         String   @id @default(uuid())
+  shop       String
+  accountId  String
+  digest     String
+  rowCount   Int
+  actorId    String
+  importedAt DateTime @default(now())
+
+  remittances FinanceRemittance[]
+
+  @@unique([shop, accountId, digest])
+  @@unique([shop, id, accountId])
+  @@index([shop, importedAt])
+}
+
+model FinanceRemittance {
+  id              String   @id @default(uuid())
+  shop            String
+  accountId       String
+  provider        String
+  importId        String
+  batchReference  String
+  payoutReference String?
+  payoutDate      DateTime @db.Date
+  currency        String   @db.VarChar(3)
+  netMinor        BigInt
+  createdAt       DateTime @default(now())
+
+  source      FinanceRemittanceImport @relation(fields: [shop, importId, accountId], references: [shop, id, accountId], onDelete: Cascade)
+  rows        FinanceRemittanceRow[]
+  allocations FinanceAllocation[]
+  disputes    FinanceDispute[]
+
+  @@unique([shop, id])
+  @@unique([shop, accountId, batchReference])
+  @@index([shop, payoutDate])
+  @@index([shop, currency, payoutReference])
+}
+
+model FinanceRemittanceRow {
+  id                     String @id @default(uuid())
+  shop                   String
+  remittanceId           String
+  rowReference           String
+  sourceLine             Int
+  trackingNumber         String
+  collectedMinor         BigInt
+  freightMinor           BigInt
+  feesMinor              BigInt
+  incomeWithholdingMinor BigInt
+  salesWithholdingMinor  BigInt
+  serviceTaxMinor        BigInt
+  adjustmentMinor        BigInt
+  netMinor               BigInt
+
+  remittance FinanceRemittance @relation(fields: [shop, remittanceId], references: [shop, id], onDelete: Cascade)
+
+  @@unique([remittanceId, rowReference])
+  @@index([shop, trackingNumber])
+}
+
+model FinanceBankImport {
+  id         String   @id @default(uuid())
+  shop       String
+  bankLabel  String
+  digest     String
+  rowCount   Int
+  actorId    String
+  importedAt DateTime @default(now())
+
+  credits FinanceBankCredit[]
+
+  @@unique([shop, digest])
+  @@unique([shop, id, bankLabel])
+  @@index([shop, importedAt])
+}
+
+model FinanceBankCredit {
+  id              String   @id @default(uuid())
+  shop            String
+  importId        String
+  bankLabel       String
+  creditReference String
+  payoutReference String?
+  sourceLine      Int
+  bookedDate      DateTime @db.Date
+  currency        String   @db.VarChar(3)
+  amountMinor     BigInt
+  createdAt       DateTime @default(now())
+
+  source      FinanceBankImport   @relation(fields: [shop, importId, bankLabel], references: [shop, id, bankLabel], onDelete: Cascade)
+  allocations FinanceAllocation[]
+
+  @@unique([shop, id])
+  @@unique([shop, bankLabel, creditReference])
+  @@index([shop, bookedDate])
+  @@index([shop, currency, payoutReference])
+}
+
+model FinanceAllocation {
+  id             String    @id @default(uuid())
+  shop           String
+  remittanceId   String
+  requestKey     String
+  bankCreditId   String
+  amountMinor    BigInt
+  method         String
+  note           String
+  actorId        String
+  createdAt      DateTime  @default(now())
+  reversedAt     DateTime?
+  reversedBy     String?
+  reversalReason String?
+
+  remittance FinanceRemittance @relation(fields: [shop, remittanceId], references: [shop, id], onDelete: Cascade)
+  bankCredit FinanceBankCredit @relation(fields: [shop, bankCreditId], references: [shop, id], onDelete: Cascade)
+
+  @@unique([shop, requestKey])
+  @@index([shop, remittanceId, reversedAt])
+  @@index([shop, bankCreditId, reversedAt])
+}
+
+model FinanceDispute {
+  id           String    @id @default(uuid())
+  shop         String
+  remittanceId String
+  reference    String
+  reason       String
+  openedBy     String
+  openedAt     DateTime  @default(now())
+  resolvedBy   String?
+  resolvedAt   DateTime?
+  resolution   String?
+
+  remittance FinanceRemittance @relation(fields: [shop, remittanceId], references: [shop, id], onDelete: Cascade)
+
+  @@index([shop, remittanceId, resolvedAt])
+}
+
+model FinanceAudit {
+  id          String   @id @default(uuid())
+  shop        String
+  actorId     String
+  action      String
+  referenceId String
+  details     Json
+  createdAt   DateTime @default(now())
+
+  @@index([shop, createdAt])
+  @@index([shop, referenceId])
+}
+
+model FinanceClose {
+  id             String   @id @default(uuid())
+  shop           String
+  requestKey     String
+  from           DateTime @db.Date
+  to             DateTime @db.Date
+  currency       String   @db.VarChar(3)
+  actorId        String
+  note           String
+  totals         Json
+  ledgerDigest   String
+  snapshotCsv    String   @db.Text
+  snapshotDigest String
+  createdAt      DateTime @default(now())
+
+  @@unique([shop, requestKey])
+  @@index([shop, createdAt])
+  @@index([shop, currency, from, to])
+}
+
+model SkuUnitCost {
+  shop          String
+  sku           String
+  currency      String   @db.VarChar(3)
+  effectiveDate DateTime @db.Date
+  unitCostMinor BigInt
+  actorId       String
+  source        String
+  sourceDigest  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@id([shop, sku, currency, effectiveDate])
+  @@index([shop, updatedAt])
+}

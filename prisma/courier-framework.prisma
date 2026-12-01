@@ -1,0 +1,54 @@
+// Courier connector framework. Plain id columns only: no relations to existing models.
+// Stores no consignee names, phones or addresses.
+model ShipperProfile {
+  id            String   @id @default(cuid())
+  shop          String
+  label         String
+  businessName  String
+  contactName   String
+  contactPhone  String
+  pickupAddress String
+  city          String
+  isDefault     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([shop, label])
+  @@index([shop])
+}
+
+model CourierBookingAttempt {
+  id              String   @id @default(cuid())
+  shop            String
+  accountId       String
+  orderId         String
+  idempotencyKey  String
+  requestChecksum String
+  state           String   @default("PENDING")
+  trackingNumber  String?
+  errorMessage    String?
+  createdBy       String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([shop, idempotencyKey])
+  @@index([shop, state, createdAt])
+  @@index([shop, orderId])
+}
+
+model CourierJob {
+  id        String    @id @default(cuid())
+  shop      String
+  kind      String
+  payload   Json
+  state     String    @default("QUEUED")
+  attempts  Int       @default(0)
+  runAfter  DateTime  @default(now())
+  lockedAt  DateTime?
+  lastError String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([state, runAfter])
+  @@index([shop, kind, state])
+}

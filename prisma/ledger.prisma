@@ -1,0 +1,166 @@
+// Merchant-entered B2B ledger (khata). Append-only: corrections are reversal entries.
+// Sign convention: balance = sum(GAVE) - sum(GOT). Positive means the party owes the merchant ("you will get").
+enum LedgerPartyKind {
+  CUSTOMER
+  SUPPLIER
+  COURIER
+  OTHER
+}
+
+enum LedgerDirection {
+  GAVE
+  GOT
+}
+
+enum LedgerMethod {
+  CASH
+  BANK
+  COD_REMITTANCE
+  JAZZCASH
+  EASYPAISA
+  CHEQUE
+  OTHER
+}
+
+enum LedgerSourceType {
+  MANUAL
+  PURCHASE_RECEIPT
+  ORDER
+  REVERSAL
+  SHIPMENT_COD
+  COURIER_REMITTANCE_ROW
+  INVOICE
+}
+
+enum CashAccount {
+  CASH
+  BANK
+  WALLET
+}
+
+enum CashDirection {
+  IN
+  OUT
+}
+
+enum CashCategory {
+  OPENING
+  SALES
+  COURIER_REMITTANCE
+  RIDER_HANDOVER
+  SUPPLIER_PAYMENT
+  EXPENSE
+  OWNER_DRAW
+  OTHER
+}
+
+enum LedgerReminderChannel {
+  WA_LINK
+  WA_TEMPLATE
+  WHATSAPP_CLOUD
+}
+
+model LedgerParty {
+  id             String          @id @default(cuid())
+  shop           String
+  kind           LedgerPartyKind
+  displayName    String
+  phoneRef       String?
+  phoneHint      String?
+  whatsappOptIn  Boolean         @default(false)
+  optInAt        DateTime?
+  optInBy        String?
+  supplierId     String?
+  courierAccountId String?
+  creditLimitMinor BigInt?
+  notes          String          @default("")
+  archivedAt     DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@unique([shop, id])
+  @@unique([shop, kind, displayName])
+  @@unique([shop, courierAccountId])
+  @@index([shop, archivedAt, displayName])
+  @@index([shop, supplierId])
+}
+
+model LedgerEntry {
+  id              String           @id @default(cuid())
+  shop            String
+  partyId         String
+  direction       LedgerDirection
+  amountMinor     BigInt
+  currency        String           @default("PKR") @db.VarChar(3)
+  occurredOn      DateTime         @db.Date
+  method          LedgerMethod     @default(OTHER)
+  reference       String           @default("")
+  sourceType      LedgerSourceType @default(MANUAL)
+  sourceId        String?
+  reversesEntryId String?
+  dueOn           DateTime?        @db.Date
+  note            String           @default("")
+  createdBy       String
+  createdAt       DateTime         @default(now())
+
+  @@unique([shop, id])
+  @@unique([shop, sourceType, sourceId])
+  @@unique([shop, reversesEntryId])
+  @@index([shop, partyId, occurredOn, createdAt])
+  @@index([shop, occurredOn])
+}
+
+model CashbookEntry {
+  id            String        @id @default(cuid())
+  shop          String
+  account       CashAccount
+  direction     CashDirection
+  amountMinor   BigInt
+  category      CashCategory
+  occurredOn    DateTime      @db.Date
+  reference     String        @default("")
+  ledgerEntryId String?
+  openingKey    String?
+  reversesId    String?
+  sourceType    String?
+  sourceId      String?
+  createdBy     String
+  createdAt     DateTime      @default(now())
+
+  @@unique([shop, id])
+  @@unique([shop, openingKey])
+  @@unique([shop, sourceType, sourceId])
+  @@unique([shop, reversesId])
+  @@unique([shop, ledgerEntryId])
+  @@index([shop, account, occurredOn, createdAt])
+}
+
+model LedgerReminder {
+  id          String                @id @default(cuid())
+  shop        String
+  partyId     String
+  channel     LedgerReminderChannel
+  amountMinor BigInt
+  sentBy      String
+  sentAt      DateTime              @default(now())
+
+  @@index([shop, partyId, sentAt])
+}
+
+// Per-store khata settings. A reversal at or above the threshold needs the owner or finance role.
+model LedgerSetting {
+  shop                  String   @id
+  reversalApprovalMinor BigInt?
+  updatedBy             String
+  updatedAt             DateTime @updatedAt
+}
+
+// Per-shop position of the khata sweep over shipments, ordered by (updatedAt, id), plus when the shop was last swept for fair rotation.
+model KhataSweepCursor {
+  shop        String    @id
+  watermarkAt DateTime?
+  watermarkId String    @default("")
+  sweptAt     DateTime  @default(now())
+
+  @@index([sweptAt])
+}

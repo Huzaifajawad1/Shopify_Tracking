@@ -1,0 +1,11 @@
+/// Owner switch per Shopify location: post POS cash sales to the cash book. Off unless a row says otherwise.
+model PosLocationSetting {
+  shop               String
+  locationId         String
+  locationName       String?
+  cashPostingEnabled Boolean  @default(false)
+  updatedBy          String
+  updatedAt          DateTime @updatedAt
+
+  @@id([shop, locationId])
+}

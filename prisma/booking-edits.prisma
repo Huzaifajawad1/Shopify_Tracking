@@ -1,0 +1,63 @@
+/// Non-buyer booking preferences for one order. Buyer name, phone and address are never stored here.
+model BookingPreference {
+  id               String   @id @default(cuid())
+  shop             String
+  orderId          String
+  weightGrams      Int?
+  pieces           Int?
+  serviceType      String?
+  /// Cash to collect instead of the order's outstanding amount, in minor units.
+  codOverrideMinor BigInt?
+  /// PAID_OUTSIDE_SHOPIFY or MERCHANT_ADJUSTMENT. Never free text.
+  codOverrideReason String?
+  updatedBy        String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([shop, orderId])
+}
+
+/// One row per changed non-buyer field. Buyer field edits log only which field changed, never the values.
+model BookingEditAudit {
+  id        String   @id @default(cuid())
+  shop      String
+  orderId   String
+  field     String
+  oldValue  String?
+  newValue  String?
+  reason    String?
+  actorId   String
+  createdAt DateTime @default(now())
+
+  @@index([shop, orderId, createdAt])
+}
+
+/// Links a rebook request to the attempt it replaces. newIdempotencyKey is the key of the attempt the worker will create.
+model BookingRebookLink {
+  id                String   @id @default(cuid())
+  shop              String
+  orderId           String
+  previousAttemptId String?
+  previousTracking  String?
+  accountId         String
+  newIdempotencyKey String
+  actorId           String
+  createdAt         DateTime @default(now())
+
+  @@unique([shop, newIdempotencyKey])
+  @@index([shop, orderId, createdAt])
+}
+
+/// Per courier account fulfilment behaviour. A missing row means: fulfil all lines, send no Shopify email unless notifyCustomer.
+model AccountFulfilmentSetting {
+  id             String   @id @default(cuid())
+  shop           String
+  accountId      String
+  /// ALL or MANUAL
+  fulfilMode     String   @default("ALL")
+  notifyCustomer Boolean  @default(true)
+  updatedBy      String
+  updatedAt      DateTime @updatedAt
+
+  @@unique([shop, accountId])
+}

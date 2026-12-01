@@ -1,0 +1,75 @@
+// Booking automation: city matching, rule-based auto-booking, per-account options and a shipment log.
+// Plain id columns only. Stores no consignee names, phones or addresses.
+model CourierCityCache {
+  id        String   @id @default(cuid())
+  shop      String
+  accountId String
+  cityCode  String
+  cityName  String
+  normalized String
+  fetchedAt DateTime @default(now())
+
+  @@unique([shop, accountId, cityCode])
+  @@index([shop, accountId, normalized])
+}
+
+model CourierCityAlias {
+  id             String   @id @default(cuid())
+  shop           String
+  accountId      String
+  fromNormalized String
+  cityCode       String
+  createdBy      String
+  createdAt      DateTime @default(now())
+
+  @@unique([shop, accountId, fromNormalized])
+}
+
+model BookingRule {
+  id         String   @id @default(cuid())
+  shop       String
+  priority   Int
+  enabled    Boolean  @default(true)
+  name       String
+  conditions Json
+  accountId  String
+  autoBook   Boolean  @default(false)
+  createdBy  String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([shop, priority])
+}
+
+model BookingAutomationSettings {
+  shop            String   @id
+  autoBookEnabled Boolean  @default(false)
+  updatedBy       String?
+  updatedAt       DateTime @updatedAt
+}
+
+model BookingAccountOption {
+  shop      String
+  accountId String
+  tagOrders Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  @@id([shop, accountId])
+}
+
+model BookingLogEntry {
+  id             String   @id @default(cuid())
+  shop           String
+  kind           String
+  outcome        String
+  orderId        String?
+  accountId      String?
+  shipmentId     String?
+  trackingNumber String?
+  message        String
+  actorId        String?
+  createdAt      DateTime @default(now())
+
+  @@index([shop, createdAt])
+  @@index([shop, kind, createdAt])
+}
