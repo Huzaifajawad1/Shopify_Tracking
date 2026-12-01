@@ -71,8 +71,10 @@ test("saving settings rejects a foreign host and ignores the field for other cou
 test("provider links point at the sources named in the readiness report", () => {
   assert.equal(courierProviders.POSTEX.sourceUrl, "https://merchant-api-guide.s3.ap-south-1.amazonaws.com/PostEx-COD_API_Integration_Guide_V4.1.9.pdf");
   const links = new Map<string, string>(courierSignupLinks.map((link) => [link.provider, link.url]));
-  assert.equal(links.get("MP"), "https://mnpcourier.com/");
-  assert.equal(links.get("TRAX"), "https://sonic.pk/");
+  assert.equal(links.get("MP"), "https://www.mulphilog.com/cash-on-delivery/corporate");
+  assert.equal(courierProviders.MP.merchantPortal, "https://mnpcourier.com/cplight");
+  assert.equal(courierProviders.TCS.sourceUrl, "https://envio.tcscourier.com/COD-API-UserManual.pdf");
+  assert.equal(links.get("TRAX"), "https://sonic.pk/cod/register");
   assert.equal(courierProviders.TRAX.merchantPortal, "https://sonic.pk/cod/login");
   assert.equal(courierProviders.LEOPARDS.duplicateLookup, true);
 });

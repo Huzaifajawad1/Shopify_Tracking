@@ -37,6 +37,7 @@ test("POS channel sync, cash posting (off by default, idempotent, refund reversa
   const pos = await import("../app/services/pos.server");
   const reports = await import("../app/services/reports.server");
   const pack = await import("../app/services/accountant-export.server");
+  const { karachiDay } = await import("../app/services/pos");
   const run = randomUUID();
   const shop = `pos-${run}.myshopify.com`;
   const other = `pos-other-${run}.myshopify.com`;
@@ -127,7 +128,8 @@ test("POS channel sync, cash posting (off by default, idempotent, refund reversa
     assert.match(reports.reportCsv(all), /"location","Mall Road"/);
 
     // Accountant pack for a saved close reconciles with the source rows.
-    const day = new Date().toISOString().slice(0, 10);
+    // The pack buckets orders by Pakistan business day, so take the day the synced orders landed in rather than the UTC date.
+    const day = karachiDay((await rowFor(shop, 1)).orderDate);
     const date = new Date(`${day}T00:00:00.000Z`);
     const imp = await db.financeRemittanceImport.create({ data: { shop, accountId: "acct", digest: "d1", rowCount: 1, actorId: "f" } });
     const batch = await db.financeRemittance.create({ data: { shop, accountId: "acct", provider: "POSTEX", importId: imp.id, batchReference: "B1", payoutReference: "P1", payoutDate: date, currency: "PKR", netMinor: 125099n } });

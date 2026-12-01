@@ -21,7 +21,7 @@ test("the 18 missing couriers are CSV-only registry entries", () => {
     assert.ok(entry.name, id);
     assert.match(id, /^[A-Z_]+$/);
   }
-  assert.equal(courierProvider("OSHI").merchantPortal, "https://oshicourier.pk/");
+  assert.equal(courierProvider("OSHI").merchantPortal, "https://app.oshicourier.pk/login");
   assert.equal(trackingLink("TRANZO", "123"), "");
 });
 

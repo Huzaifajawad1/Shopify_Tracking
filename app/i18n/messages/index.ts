@@ -13,8 +13,9 @@ import { khata } from "./khata";
 import { expenses } from "./expenses";
 import { settings } from "./settings";
 import { pub } from "./public";
+import { couriers } from "./couriers";
 
-export const modules = { common, setup, home, orders, shipments, dispatch, riders, labels, khata, expenses, settings, pub } satisfies Record<string, MessageModule>;
+export const modules = { common, setup, home, orders, shipments, dispatch, riders, labels, khata, expenses, settings, pub, couriers } satisfies Record<string, MessageModule>;
 
 function merge(locale: Locale): Catalogue {
   const merged: Record<string, string> = {};

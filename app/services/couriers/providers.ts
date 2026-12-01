@@ -27,6 +27,10 @@ type ProviderEntry = {
   capabilities: readonly CourierCapability[];
   apiEvidence: ApiEvidence;
   sourceUrl: string;
+  /** Official API documentation page or file on the courier's own domain. Empty when none is public. */
+  docsUrl?: string;
+  /** Official contact or support page on the courier's own domain. Empty when none is confirmed. */
+  supportUrl?: string;
   /** True when the connector can look a booking up by our order reference (Leopards getShipmentDetailsByOrderID). */
   duplicateLookup?: boolean;
   /** Shortest gap between tracking polls for one shipment. Undocumented rate limits default to 30 minutes. */
@@ -65,7 +69,7 @@ const traxHelp = "This Trax connector is unverified until a test booking succeed
 // Credential field lists below are best-known placeholders. Adapter authors finalize them
 // together with the adapter. Capabilities stay empty until an adapter ships with fixture tests.
 export const courierProviders = {
-  POSTEX: entry("PostEx", "https://merchant.postex.pk/", [
+  POSTEX: entry("PostEx", "https://merchant.postex.pk/login", [
     { key: "token", label: "PostEx merchant API token", secret: true, pattern: "[!-~]{1,1024}" },
     {
       key: "pickupAddressCode", label: "Pickup address code", secret: false, optional: true, pattern: "[A-Za-z0-9_-]{1,40}",
@@ -80,6 +84,8 @@ export const courierProviders = {
     capabilities: ["book", "cancel", "track", "label", "payments", "cities"],
     apiEvidence: "official",
     sourceUrl: "https://merchant-api-guide.s3.ap-south-1.amazonaws.com/PostEx-COD_API_Integration_Guide_V4.1.9.pdf",
+    docsUrl: "https://merchant-api-guide.s3.ap-south-1.amazonaws.com/PostEx-COD_API_Integration_Guide_V4.1.9.pdf",
+    supportUrl: "https://postex.pk/contact-us",
   }),
   TCS: entry("TCS", "https://envio.tcscourier.com/", [
     { key: "bearerToken", label: "Bearer token (or use client ID and secret)", secret: true, optional: true, pattern: "[!-~]{1,4096}", help: tcsHelp },
@@ -95,7 +101,11 @@ export const courierProviders = {
     capabilities: ["label", "payments"],
     settingsFields: settingsWithApiBase,
     apiEvidence: "secondary",
-    sourceUrl: "https://github.com/Aitzazbakht/tcs-courier-connector",
+    // TCS's own COD API User Guide (checked 2026-12-02). Its hosts and the auth, token, label and payment routes match this connector.
+    // The evidence level stays "secondary" until the founder's account passes a UAT check.
+    sourceUrl: "https://envio.tcscourier.com/COD-API-UserManual.pdf",
+    docsUrl: "https://envio.tcscourier.com/COD-API-UserManual.pdf",
+    supportUrl: "https://www.tcsexpress.com/contact",
   }),
   LEOPARDS: entry("Leopards", "https://ecom.leopardscourier.com/", [
     { key: "apiKey", label: "API key", secret: true, pattern: "[!-~]{1,256}" },
@@ -105,6 +115,8 @@ export const courierProviders = {
     capabilities: ["book", "cancel", "track", "cities", "payments"],
     duplicateLookup: true,
     apiEvidence: "official",
+    supportUrl: "https://pk.leopardscourier.com/contact/locate-us",
+    // No Leopards-hosted copy of the V2 guide is public (checked 2026-12-02). This GitHub copy of the vendor PDF is the only readable one.
     sourceUrl: "https://github.com/arhumayunarain/shopify-courier-tracking/blob/main/Doc/eCom-Merchant-APIs-V2.pdf",
   }),
   TRAX: entry("Trax", "https://sonic.pk/cod/login", [
@@ -115,9 +127,10 @@ export const courierProviders = {
     capabilities: ["book", "cancel", "track", "label", "cities"],
     settingsFields: settingsWithApiBase,
     apiEvidence: "secondary",
+    // No official Sonic API document is public (checked 2026-12-02). The vendor PDF is only on Scribd and in third-party code.
     sourceUrl: "https://github.com/scientist444/battery-hub",
   }),
-  MP: entry("M&P", "https://mnpcourier.com/", [
+  MP: entry("M&P", "https://mnpcourier.com/cplight", [
     { key: "username", label: "Username", secret: false, pattern: "[ -~]{1,200}" },
     { key: "password", label: "Password", secret: true, pattern: "[ -~]{1,200}" },
     { key: "accountNo", label: "Account number", secret: false, pattern: "[A-Za-z0-9-]{1,40}" },
@@ -129,6 +142,8 @@ export const courierProviders = {
     capabilities: ["book", "cancel", "track", "cities"],
     apiEvidence: "official",
     sourceUrl: "https://mnpcourier.com/mycodapi/swagger",
+    docsUrl: "https://mnpcourier.com/mycodapi/swagger",
+    supportUrl: "https://www.mulphilog.com/contact-us",
   }),
   // Public tracking endpoint needs no credentials. The login ID is kept optional for the account record only.
   CALL_COURIER: entry("Call Courier", "", [
@@ -136,12 +151,13 @@ export const courierProviders = {
   ], {
     capabilities: ["track"],
     apiEvidence: "secondary",
+    // No official Call Courier API document is public (checked 2026-12-02). The brand now redirects to PostEx.
     sourceUrl: "https://github.com/HuzaifaIrfan-Web/callcourier_com_pk-api-plugin",
   }),
   SWYFT: entry("Swyft", "", [apiKey("API key")]),
-  BLUEEX: entry("BlueEx", "", login()),
-  DAEWOO: entry("Daewoo FastEx", "", login()),
-  PAKISTAN_POST: entry("Pakistan Post", "https://ep.gov.pk/", []),
+  BLUEEX: entry("BlueEx", "https://app.blue-ex.com/", login(), { supportUrl: "https://www.blue-ex.com/contact" }),
+  DAEWOO: entry("Daewoo FastEx", "", login(), { sourceUrl: "https://fastex.pk/", supportUrl: "https://fastex.pk/contactUs" }),
+  PAKISTAN_POST: entry("Pakistan Post", "https://ep.gov.pk/", [], { supportUrl: "https://www.pakpost.gov.pk/contact_us.php" }),
   COURIERX: entry("CourierX", "", [apiKey("API key")]),
   BLINKEX: entry("BlinkEx", "", [apiKey("API key")]),
   ACTIVE: entry("Active Courier", "", [apiKey("API key")]),
@@ -149,7 +165,7 @@ export const courierProviders = {
   DARAZ_DEX: entry("Daraz Express (DEX)", "", [], {
     apiEvidence: "none", sourceUrl: `${regional}darazlogistics`,
   }),
-  DODELIVER: entry("Do Deliver", "https://portal.dodeliver.com.pk/", [apiKey("API key")], {
+  DODELIVER: entry("Do Deliver", "https://portal.dodeliver.com.pk/login", [apiKey("API key")], {
     apiEvidence: "secondary", sourceUrl: "https://wordpress.org/plugins/do-deliver-orders/",
   }),
   AHL: entry("AHL (AHLogistic)", "", [apiKey("API key")]),
@@ -160,10 +176,11 @@ export const courierProviders = {
   DASTAQ: entry("Dastaq Logistics", "", [apiKey("API key")]),
   // CSV-only entries: no public API contract was found, so they stay on portal CSV, tracking import and manual status.
   // The portal address is set only where an official or first-party source names the domain.
-  TRANZO: entry("Tranzo", "https://tranzo.pk/", [], { sourceUrl: "https://tranzo.pk/services" }),
+  TRANZO: entry("Tranzo", "https://portal.tranzo.pk/", [], { sourceUrl: "https://tranzo.pk/services" }),
   INSTA_WORLD: entry("Insta World", "", []),
-  RIDER_TPL: entry("Rider (TPL)", "https://withrider.com/", [], { sourceUrl: "https://gobi.vc/rider-takes-off-with-us3-1-m-seed-round-to-courier-pakistan-businesses-into-21st-century/" }),
-  OSHI: entry("Oshi Courier", "https://oshicourier.pk/", [], { sourceUrl: "https://oshicourier.pk/" }),
+  // withrider.com showed only a "Coming Soon" page on 2026-12-02, so no portal address is set. The Shopify listing links that domain.
+  RIDER_TPL: entry("Rider (TPL)", "", [], { sourceUrl: "https://apps.shopify.com/rider-logistics" }),
+  OSHI: entry("Oshi Courier", "https://app.oshicourier.pk/login", [], { sourceUrl: "https://oshicourier.pk/" }),
   SMARTLANE: entry("Smartlane", "", [], { sourceUrl: `${regional}smartlane` }),
   ROCKET: entry("Rocket Courier", "", [], { sourceUrl: `${regional}rocket-courier` }),
   BARQ_RAFTAR: entry("Barq Raftar", "https://barqraftar.pk/", []),
@@ -185,13 +202,19 @@ export const courierProviders = {
 
 export type CourierProvider = keyof typeof courierProviders;
 
+/**
+ * Signup pages linked from each courier's own website (checked 2026-12-02). TCS, M&P and Tranzo are not confirmed to load a
+ * readable form: tcsexpress.com/ecom and portal.tranzo.pk render in JavaScript, and the M&P page is its COD corporate page.
+ * BlueEx, Swyft, Daewoo FastEx, Rider, Call Courier and Pakistan Post publish no signup page, so they are left out.
+ */
 export const courierSignupLinks = [
   { provider: "POSTEX", url: "https://postex.pk/signup" },
   { provider: "TCS", url: "https://www.tcsexpress.com/ecom" },
   { provider: "LEOPARDS", url: "https://pk.leopardscourier.com/corporate_account" },
-  // No public signup page is documented for these two. The links go to the courier's own domain from the readiness report.
-  { provider: "MP", url: "https://mnpcourier.com/" },
-  { provider: "TRAX", url: "https://sonic.pk/" },
+  { provider: "MP", url: "https://www.mulphilog.com/cash-on-delivery/corporate" },
+  { provider: "TRAX", url: "https://sonic.pk/cod/register" },
+  { provider: "TRANZO", url: "https://portal.tranzo.pk/signup" },
+  { provider: "OSHI", url: "https://app.oshicourier.pk/register" },
 ] as const satisfies ReadonlyArray<{ provider: CourierProvider; url: string }>;
 
 export function isCourierProvider(value: string): value is CourierProvider {

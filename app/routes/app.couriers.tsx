@@ -3,6 +3,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Form, useActionData, useLoaderData, useNavigation } from "react-router";
 import { Badge, BlockStack, Banner, Button, Card, InlineStack, Link, Page, Text } from "@shopify/polaris";
 import db from "../db.server";
+import { useI18n } from "../i18n/react";
 import { Field, LogisticsFeedback, TrackingTimestamp } from "../components/logistics";
 import "../components/logistics.css";
 import { CourierRequestError } from "../services/couriers/http.server";
@@ -20,7 +21,8 @@ const credentialPrefix = "cred_";
 
 /** Registry metadata the browser may see. Credentials are never sent back to it. */
 const providerCatalog = Object.entries(courierProviders).map(([id, provider]) => ({
-  id, name: provider.name, merchantPortal: provider.merchantPortal, capabilities: [...provider.capabilities],
+  id, name: provider.name, merchantPortal: provider.merchantPortal,
+  docsUrl: provider.docsUrl ?? "", supportUrl: provider.supportUrl ?? "", capabilities: [...provider.capabilities],
   credentialFields: provider.credentialFields.map(({ key, label, secret, help, optional }) => ({ key, label, secret, help, optional })),
   settingsFields: [...provider.settingsFields], apiEvidence: provider.apiEvidence,
 }));
@@ -190,6 +192,7 @@ function CapabilityBadges({ provider }: { provider: Provider }) {
 
 export default function Couriers() {
   const { accounts, profiles, providers, canEdit, fulfillment, checklist, apiBaseDefaults } = useLoaderData<typeof loader>();
+  const { t } = useI18n();
   const result = useActionData<typeof action>();
   const busy = useNavigation().state === "submitting";
   const [selected, setSelected] = useState(providers[0]?.id ?? "POSTEX");
@@ -208,11 +211,21 @@ export default function Couriers() {
                 const courier = courierProviders[provider];
                 return (
                   <InlineStack key={provider} gap="300">
-                    <Link url={url} external>Open a {courier.name} account</Link>
-                    <Link url={courier.merchantPortal} external>Sign in to {courier.name}</Link>
+                    <Link url={url} external>{t("couriers.openAccount", { name: courier.name })}</Link>
+                    {courier.merchantPortal && <Link url={courier.merchantPortal} external>{t("couriers.signIn", { name: courier.name })}</Link>}
                   </InlineStack>
                 );
               })}
+              <BlockStack gap="100">
+                <Text as="h3" variant="headingSm">{t("couriers.linksHeading", { name: selectedProvider.name })}</Text>
+                {selectedProvider.merchantPortal || selectedProvider.docsUrl || selectedProvider.supportUrl ? (
+                  <InlineStack gap="300">
+                    {selectedProvider.merchantPortal && <Link url={selectedProvider.merchantPortal} external>{t("couriers.signIn", { name: selectedProvider.name })}</Link>}
+                    {selectedProvider.docsUrl && <Link url={selectedProvider.docsUrl} external>{t("couriers.apiDocs", { name: selectedProvider.name })}</Link>}
+                    {selectedProvider.supportUrl && <Link url={selectedProvider.supportUrl} external>{t("couriers.support", { name: selectedProvider.name })}</Link>}
+                  </InlineStack>
+                ) : <Text as="p" tone="subdued">{t("couriers.noLinks")}</Text>}
+              </BlockStack>
               <Form method="post" className="logistics-form-fields" key={selected}>
                 <input name="intent" type="hidden" value="add" />
                 <Field label="Courier">
