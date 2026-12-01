@@ -1,0 +1,39 @@
+/// Merchant-entered courier tariff for one courier account, used only to check courier invoices.
+/// Money is integer minor units. Rates are typed in by the merchant, never fetched from a courier.
+model CourierRateCard {
+  id               String   @id @default(uuid())
+  shop             String
+  accountId        String
+  currency         String   @default("PKR") @db.VarChar(3)
+  /// COD handling fee in basis points of the COD amount (250 = 2.5%). 0 means no percentage fee.
+  codFeeBps        Int      @default(0)
+  /// Smallest COD fee charged on a parcel that collects cash.
+  codFeeMinMinor   BigInt   @default(0)
+  /// Fuel surcharge in basis points of the freight.
+  fuelSurchargeBps Int      @default(0)
+  /// A line is flagged only when charged freight differs from expected by more than this.
+  toleranceMinor   BigInt   @default(1000)
+  updatedBy        String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  slabs CourierRateSlab[]
+
+  @@unique([shop, id])
+  @@unique([shop, accountId])
+}
+
+/// One weight slab: parcels up to `upToGrams` (inclusive) cost `freightMinor`.
+/// `zone` is ALL, SAME_CITY or OTHER_CITY.
+model CourierRateSlab {
+  id           String @id @default(uuid())
+  shop         String
+  cardId       String
+  zone         String
+  upToGrams    Int
+  freightMinor BigInt
+
+  card CourierRateCard @relation(fields: [shop, cardId], references: [shop, id], onDelete: Cascade)
+
+  @@unique([shop, cardId, zone, upToGrams])
+}

@@ -1,0 +1,36 @@
+.rider-page { max-width: 32rem; margin: 0 auto; padding: 1rem; font: 19px/1.5 system-ui, "Noto Naskh Arabic", sans-serif; color: #1a1a1a; }
+.rider-head h1 { margin: 0; font-size: 1.6rem; }
+[lang="ur"] .rider-page, [lang="ur"].rider-page { line-height: 1.9; }
+.rider-head p, .rider-meta, .rider-foot { color: #555; margin: 0.2rem 0; }
+.rider-card { background: #fff; border: 1px solid #d5d5d5; border-radius: 12px; padding: 1rem; margin: 0.9rem 0; }
+.rider-card p { margin: 0.35rem 0; overflow-wrap: anywhere; }
+.rider-row { display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; }
+.rider-pill { background: #eef2f6; border-radius: 999px; padding: 0.15rem 0.7rem; font-size: 0.9rem; }
+.rider-cod { font-size: 1.5rem; font-weight: 700; }
+.rider-links { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.6rem 0; }
+.rider-button { display: block; box-sizing: border-box; min-height: 56px; padding: 0.8rem 1rem; font-size: 1.05rem; border: 1px solid #8a8a8a; border-radius: 10px; background: #f6f6f6; color: #1a1a1a; font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; list-style: none; }
+.rider-form { margin-top: 0.6rem; }
+.rider-form .rider-button { width: 100%; }
+.rider-form summary::-webkit-details-marker { display: none; }
+.rider-form form { display: grid; gap: 0.6rem; margin-top: 0.6rem; }
+.rider-form label { display: grid; gap: 0.25rem; font-size: 1rem; }
+.rider-form input, .rider-form select { min-height: 52px; font-size: 1.1rem; padding: 0.5rem; font: inherit; border: 1px solid #8a8a8a; border-radius: 8px; }
+.rider-primary { background: #0b6e4f; border-color: #0b6e4f; color: #fff; }
+.rider-danger { background: #fff; border-color: #b42318; color: #b42318; }
+.rider-banner { border-radius: 10px; padding: 0.7rem 1rem; margin: 0.6rem 0; }
+.rider-ok { background: #e7f6ee; color: #0b5132; }
+.rider-error { background: #fdecea; color: #8a1c10; }
+.rider-foot { text-align: center; font-size: 0.8rem; }
+@media (prefers-color-scheme: dark) {
+  .rider-page { color: #eee; background: #111; min-height: 100vh; }
+  .rider-card { background: #1b1b1b; border-color: #333; }
+  .rider-button { background: #262626; color: #eee; border-color: #666; }
+  .rider-primary { background: #1f9d73; border-color: #1f9d73; color: #04130d; }
+  .rider-danger { background: transparent; color: #ff8a80; border-color: #ff8a80; }
+  .rider-form input, .rider-form select { background: #111; color: #eee; border-color: #666; }
+  .rider-pill { background: #2a2f36; }
+  .rider-head p, .rider-meta, .rider-foot { color: #aaa; }
+}
+.rider-phone { margin: 0.6rem 0 0; }
+.rider-phone > summary { cursor: pointer; list-style: none; }
+.rider-phone > a { margin-top: 0.4rem; }

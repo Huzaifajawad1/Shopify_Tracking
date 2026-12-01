@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Session {
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  userScope           String?
+  onlineExpiresIn     Int?
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+
+  @@index([shop])
+}
+
+model StoreWorkspace {
+  shop          String        @id
+  displayName   String?
+  timezone      String        @default("Asia/Karachi")
+  locale        String        @default("en")
+  uninstalledAt DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  members       StoreMember[]
+  stockWatches  InventoryStockWatch[]
+  storeSwitchCodes WorkspaceSwitchCode[]
+  storeSwitchLinksFrom WorkspaceSwitchLink[] @relation("StoreSwitchFrom")
+  storeSwitchLinksTo   WorkspaceSwitchLink[] @relation("StoreSwitchTo")
+}
+
+enum StoreRole {
+  OWNER
+  OPERATIONS
+  WAREHOUSE
+  SUPPORT
+  FINANCE
+  VIEWER
+  PENDING
+}
+
+model StoreMember {
+  shop        String
+  userId      String
+  displayName String?
+  role        StoreRole      @default(PENDING)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  workspace   StoreWorkspace @relation(fields: [shop], references: [shop], onDelete: Cascade)
+
+  @@id([shop, userId])
+}
+
+enum ShopifyJobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+model ShopifyJob {
+  id          String           @id @default(cuid())
+  shop        String
+  eventId     String
+  topic       String
+  resourceId  String
+  status      ShopifyJobStatus @default(PENDING)
+  attempts    Int              @default(0)
+  runAfter    DateTime         @default(now())
+  lockedUntil DateTime?
+  lockId      String?
+  lastError   String?
+  createdAt   DateTime         @default(now())
+  completedAt DateTime?
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([shop, eventId])
+  @@index([status, runAfter])
+  @@index([shop, status])
+}
+
+model DataAccessRequest {
+  shop        String
+  requestId   String
+  customerId  String?
+  orderIds    String[]
+  status      String    @default("PENDING")
+  createdAt   DateTime  @default(now())
+  fulfilledAt DateTime?
+
+  @@id([shop, requestId])
+}
+
+model RedactedOrder {
+  shop       String
+  externalId String
+  createdAt  DateTime @default(now())
+
+  @@id([shop, externalId])
+}

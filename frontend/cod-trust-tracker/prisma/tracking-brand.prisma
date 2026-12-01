@@ -1,0 +1,15 @@
+model TrackingBrand {
+  shop            String   @id
+  displayName     String
+  logoUrl         String?
+  primaryColor    String   @default("#315d47")
+  supportWhatsapp String?
+  supportEmail    String?
+  message         String   @default("")
+  showCourierName Boolean  @default(true)
+  showTimeline    Boolean  @default(true)
+  upsellUrl       String?
+  lookupEnabled   Boolean  @default(false)
+  lookupSlug      String?  @unique
+  updatedAt       DateTime @updatedAt
+}

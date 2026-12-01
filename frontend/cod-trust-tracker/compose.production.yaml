@@ -1,0 +1,34 @@
+x-app: &app
+  image: ${OPERATIONS_IMAGE:?Set the release image tag or digest}
+  env_file:
+    - ${OPERATIONS_ENV_FILE:?Set the path to the production secrets file}
+
+services:
+  migrate:
+    <<: *app
+    command: ["sh", "-ec", "npm run preflight && npm run prisma -- migrate deploy"]
+    restart: "no"
+  web:
+    <<: *app
+    command: ["npm", "run", "start"]
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3000"
+    ports:
+      - "127.0.0.1:${OPERATIONS_WEB_PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+  worker:
+    <<: *app
+    command: ["npm", "run", "worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped

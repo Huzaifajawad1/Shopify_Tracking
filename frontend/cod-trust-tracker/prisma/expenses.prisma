@@ -1,0 +1,62 @@
+model ExpenseCategory {
+  id         String    @id @default(cuid())
+  shop       String
+  name       String
+  nameKey    String
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@unique([shop, id])
+  @@unique([shop, nameKey])
+}
+
+model Expense {
+  id          String      @id @default(cuid())
+  shop        String
+  categoryId  String
+  amountMinor BigInt
+  occurredOn  DateTime    @db.Date
+  account     CashAccount
+  note        String      @default("")
+  nonce       String?
+  recurringId String?
+  period      String?
+  createdBy   String
+  createdAt   DateTime    @default(now())
+
+  @@unique([shop, id])
+  @@unique([shop, nonce])
+  @@unique([shop, recurringId, period])
+  @@index([shop, occurredOn])
+  @@index([shop, categoryId, occurredOn])
+}
+
+// Receipt images and PDFs live in Postgres so backups and erasure cover them.
+model ExpenseAttachment {
+  id          String   @id @default(cuid())
+  shop        String
+  expenseId   String
+  contentType String
+  byteSize    Int
+  sha256      String
+  data        Bytes
+  createdAt   DateTime @default(now())
+
+  @@unique([shop, expenseId])
+}
+
+model RecurringExpense {
+  id                 String      @id @default(cuid())
+  shop               String
+  categoryId         String
+  amountMinor        BigInt
+  account            CashAccount
+  dayOfMonth         Int
+  startMonth         String
+  note               String      @default("")
+  endedAt            DateTime?
+  createdBy          String
+  createdAt          DateTime    @default(now())
+
+  @@index([shop, endedAt])
+}
