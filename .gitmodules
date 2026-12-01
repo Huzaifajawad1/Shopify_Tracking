@@ -1,0 +1,4 @@
+[submodule "frontend/cod-trust-tracker"]
+	path = frontend/cod-trust-tracker
+	url = https://github.com/Huzaifajawad1/cod-trust-tracker.git
+	branch = feature/pakistan-courier-suite
