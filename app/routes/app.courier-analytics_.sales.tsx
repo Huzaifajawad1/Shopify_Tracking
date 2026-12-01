@@ -3,7 +3,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
 import { AnalyticsFilterForm, filterQuery } from "../components/analytics-filter-form";
 import { PrivateDownload } from "../components/private-download";
-import { formatMinorUnits } from "../services/channel-money";
+import { displayMinorUnits } from "../services/channel-money";
 import { readSalesReport } from "../services/courier-analytics-sales.server";
 import { loadReportFilters } from "../services/courier-analytics-loader.server";
 import { requireStore } from "../services/store-access.server";
@@ -28,7 +28,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 export default function SalesByCourier() {
   const data = useLoaderData<typeof loader>();
   const providers = [...new Set([...data.options.accounts.map((a) => a.provider), ...data.rows.map((r) => r.provider)])].sort();
-  const money = (amount: string, currency: string) => formatMinorUnits(amount, currency);
+  const money = (amount: string, currency: string) => displayMinorUnits(amount, currency);
   return (
     <Page title="Sales by courier" subtitle="Orders and items by courier, Pakistan time" backAction={{ content: "Courier analytics", url: "/app/courier-analytics" }}>
       <BlockStack gap="400">

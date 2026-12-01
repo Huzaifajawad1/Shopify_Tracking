@@ -2,7 +2,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Form, Link, useActionData, useLoaderData } from "react-router";
 import { Button } from "@shopify/polaris";
 import "../styles/print-labels.css";
-import { formatMinorUnits } from "../services/channel-money";
+import { displayMinorUnits } from "../services/channel-money";
 import { connectorForAccount } from "../services/logistics/courier-accounts.server";
 import { CourierRequestError } from "../services/couriers/http.server";
 import { courierProvider, hasCapability } from "../services/couriers/providers";
@@ -23,9 +23,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     courierLoadsheet: hasCapability(detail.sheet.provider, "loadsheet") && Boolean(detail.sheet.closedAt),
     items: detail.items.map((item) => ({
       shipmentId: item.shipmentId, trackingNumber: item.trackingNumber, orderName: item.orderName, city: item.city,
-      pieces: item.pieces, cod: formatMinorUnits(item.codMinor.toString(), "PKR"),
+      pieces: item.pieces, cod: displayMinorUnits(item.codMinor.toString(), "PKR"),
     })),
-    count: totals.count, pieces: totals.pieces, cod: formatMinorUnits(totals.codMinor.toString(), "PKR"),
+    count: totals.count, pieces: totals.pieces, cod: displayMinorUnits(totals.codMinor.toString(), "PKR"),
   };
 }
 

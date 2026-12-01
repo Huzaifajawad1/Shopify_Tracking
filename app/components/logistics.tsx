@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Banner, BlockStack, InlineStack, Text } from "@shopify/polaris";
+import { useI18n } from "../i18n/react";
 import { courierProvider } from "../services/couriers/courier.interface";
 import { statusOptions, isShipmentStatus } from "../services/logistics/shipment-status";
 
@@ -25,10 +26,11 @@ export function AccountSelect({
   name?: string;
   selected?: string;
 }) {
+  const { t } = useI18n();
   return (
-    <Field label="Courier account">
+    <Field label={t("dispatch.courierAccount")}>
       <select name={name} defaultValue={selected || ""} required>
-        <option value="">Choose an account</option>
+        <option value="">{t("dispatch.chooseAccount")}</option>
         {accounts.map((account) => (
           <option key={account.id} value={account.id}>{courierProvider(account.provider).name} · {account.label}</option>
         ))}

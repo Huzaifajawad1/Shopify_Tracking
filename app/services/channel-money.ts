@@ -1,3 +1,5 @@
+import { formatPkr } from "../i18n/locale";
+
 function fractionDigits(currency: string) {
   if (!/^[A-Z]{3}$/.test(currency)) throw new Error("Shopify returned an invalid currency code.");
   // Persist PKR in paisa even when ICU displays rupees without fractional digits.
@@ -26,4 +28,9 @@ export function formatMinorUnits(amount: string, currency: string) {
     ? `${digitsWithPadding.slice(0, -digits)}.${digitsWithPadding.slice(-digits)}`
     : digitsWithPadding;
   return `${currency} ${negative ? "-" : ""}${decimal}`;
+}
+
+/** On-screen amount from integer minor units. PKR uses the app-wide display format (thousands separators, paisa only when present). */
+export function displayMinorUnits(amount: string, currency: string) {
+  return currency === "PKR" ? formatPkr(BigInt(amount)) : formatMinorUnits(amount, currency);
 }
