@@ -1,241 +1,117 @@
-import {
-  ActionFunctionArgs,
-  HeadersFunction,
-  LoaderFunctionArgs,
-} from "react-router";
-import { authenticate } from "../shopify.server";
-import { boundary } from "@shopify/shopify-app-react-router/server";
-import { Page, Layout, Card, BlockStack, Text, InlineGrid, Badge, Box } from "@shopify/polaris";
-import { TitleBar } from "@shopify/app-bridge-react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
+import { Badge, BlockStack, Card, InlineGrid, InlineStack, Page, Text } from "@shopify/polaris";
+import type { LoaderFunctionArgs } from "react-router";
+import { Link, useLoaderData } from "react-router";
+import db from "../db.server";
+import { Ltr, useI18n } from "../i18n/react";
+import { StockAlertBanner } from "../components/stock-alert-banner";
+import { readLowStockAlerts } from "../services/inventory-stock-watch.server";
+import { shopifyOrderPrefix } from "../services/shopify-event";
+import { requireStore } from "../services/store-access.server";
+import { hasStorePermission } from "../services/store-roles";
 
-export const loader = async ({ request }: LoaderFunctionArgs) => {
-  await authenticate.admin(request);
-
-  return null;
-};
-
-export const action = async ({ request }: ActionFunctionArgs) => {
-  const { admin } = await authenticate.admin(request);
-  const color = ["Red", "Orange", "Yellow", "Green"][
-    Math.floor(Math.random() * 4)
-  ];
-  const response = await admin.graphql(
-    `#graphql
-      mutation populateProduct($product: ProductCreateInput!) {
-        productCreate(product: $product) {
-          product {
-            id
-            title
-            handle
-            status
-            variants(first: 10) {
-              edges {
-                node {
-                  id
-                  price
-                  barcode
-                  createdAt
-                }
-              }
-            }
-          }
-        }
-      }`,
-    {
-      variables: {
-        product: {
-          title: `${color} Snowboard`,
-        },
-      },
-    },
-  );
-  const responseJson = await response.json();
-
-  const product = responseJson.data!.productCreate!.product!;
-  const variantId = product.variants.edges[0]!.node!.id!;
-
-  const variantResponse = await admin.graphql(
-    `#graphql
-    mutation shopifyReactRouterTemplateUpdateVariant($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
-      productVariantsBulkUpdate(productId: $productId, variants: $variants) {
-        productVariants {
-          id
-          price
-          barcode
-          createdAt
-        }
-      }
-    }`,
-    {
-      variables: {
-        productId: product.id,
-        variants: [{ id: variantId, price: "100.00" }],
-      },
-    },
-  );
-
-  const variantResponseJson = await variantResponse.json();
+export async function loader({ request }: LoaderFunctionArgs) {
+  const { session: { shop }, role, admin } = await requireStore(request);
+  const financeAccess = hasStorePermission(role, "finance");
+  const stockAccess = hasStorePermission(role, "warehouse");
+  const [
+    workspace, orders, ready, shipments, returns, couriers, lastSync, failedSync, firstShopifyOrder, firstDispatch, firstAllocation, stockAlerts,
+  ] = await Promise.all([
+    db.storeWorkspace.findUnique({ where: { shop }, select: { displayName: true, locale: true } }),
+    db.merchantOrder.count({ where: { shop } }),
+    db.merchantOrder.count({ where: { shop, readiness: "READY", cancelledAt: null } }),
+    db.shipment.count({ where: { shop } }),
+    db.returnIntake.count({ where: { shop, status: { not: "CLOSED" } } }),
+    db.courierAccount.count({ where: { shop, status: "ACTIVE" } }),
+    db.commerceSettings.findUnique({ where: { shop }, select: { lastSyncedAt: true } }),
+    db.shopifyJob.count({ where: { shop, status: "FAILED" } }),
+    db.merchantOrder.findFirst({ where: { shop, externalId: { startsWith: shopifyOrderPrefix } }, select: { id: true } }),
+    db.shipment.findFirst({ where: { shop, dispatchedAt: { not: null } }, select: { id: true } }),
+    financeAccess
+      ? db.financeAllocation.findFirst({ where: { shop, reversedAt: null }, select: { id: true } })
+      : null,
+    stockAccess ? readLowStockAlerts(admin, shop).catch(() => []) : [],
+  ]);
 
   return {
-    product: responseJson!.data!.productCreate!.product,
-    variant:
-      variantResponseJson!.data!.productVariantsBulkUpdate!.productVariants,
+    workspace, orders, ready, shipments, returns, couriers, failedSync,
+    lastSync: lastSync?.lastSyncedAt?.toISOString() ?? null,
+    hasShopifyOrder: Boolean(firstShopifyOrder),
+    hasDispatch: Boolean(firstDispatch),
+    hasBankAllocation: Boolean(firstAllocation),
+    financeAccess, stockAlerts,
+    supportAccess: hasStorePermission(role, "support"),
+    ownerAccess: hasStorePermission(role, "owner"),
   };
-};
+}
 
-// Mock Data for Charts (In real app, fetch from loader)
-const orderData = [
-  { name: 'Mon', orders: 12 },
-  { name: 'Tue', orders: 19 },
-  { name: 'Wed', orders: 3 },
-  { name: 'Thu', orders: 5 },
-  { name: 'Fri', orders: 2 },
-  { name: 'Sat', orders: 20 },
-  { name: 'Sun', orders: 15 },
-];
-
-const trustData = [
-  { name: 'Low Risk', value: 400, color: '#008060' },
-  { name: 'Medium Risk', value: 300, color: '#FFEA8A' },
-  { name: 'High Risk', value: 100, color: '#D82C0D' },
-];
-
-export default function Index() {
+export default function Overview() {
+  const result = useLoaderData<typeof loader>();
+  const { t, integer, dateTime } = useI18n();
+  const setup = [
+    { label: t("home.stepImport"), href: "/app/orders", complete: result.hasShopifyOrder },
+    { label: t("home.stepCourier"), href: "/app/couriers", complete: result.couriers > 0 },
+    { label: t("home.stepHandoff"), href: "/app/shipments", complete: result.hasDispatch },
+    ...(result.financeAccess ? [{ label: t("home.stepPayout"), href: "/app/finance", complete: result.hasBankAllocation }] : []),
+  ];
   return (
-    <Page fullWidth>
-      <TitleBar title="COD Trust Tracker Dashboard" />
-      <BlockStack gap="800">
-
-        {/* Header Stats */}
-        <Layout>
-          <Layout.Section>
-            <InlineGrid columns={3} gap="400">
-              <Card>
-                <BlockStack gap="200">
-                  <Text as="h3" variant="headingSm" fontWeight="medium" tone="subdued">Total Orders</Text>
-                  <Text as="p" variant="heading2xl">1,234</Text>
-                  <Badge tone="success">+12% from last week</Badge>
-                </BlockStack>
-              </Card>
-              <Card>
-                <BlockStack gap="200">
-                  <Text as="h3" variant="headingSm" fontWeight="medium" tone="subdued">Avg Trust Score</Text>
-                  <Text as="p" variant="heading2xl">85</Text>
-                  <Badge tone="info">Stable</Badge>
-                </BlockStack>
-              </Card>
-              <Card>
-                <BlockStack gap="200">
-                  <Text as="h3" variant="headingSm" fontWeight="medium" tone="subdued">Risky Customers Blocked</Text>
-                  <Text as="p" variant="heading2xl">42</Text>
-                  <Badge tone="critical">Saved ~$200 in fees</Badge>
-                </BlockStack>
-              </Card>
-            </InlineGrid>
-          </Layout.Section>
-        </Layout>
-
-        {/* Charts Section */}
-        <Layout>
-          <Layout.Section variant="oneHalf">
-            <Card>
-              <BlockStack gap="400">
-                <Text as="h2" variant="headingMd">Weekly Order Volume</Text>
-                <Box minHeight="300px">
-                  <ResponsiveContainer width="100%" height={300}>
-                    <BarChart data={orderData}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="name" axisLine={false} tickLine={false} />
-                      <YAxis axisLine={false} tickLine={false} />
-                      <Tooltip cursor={{ fill: 'transparent' }} />
-                      <Bar dataKey="orders" fill="#008060" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </Box>
+    <Page title={result.workspace?.displayName || t("home.defaultTitle")} subtitle={t("home.subtitle")}>
+      <BlockStack gap="500">
+        <StockAlertBanner alerts={result.stockAlerts} />
+        <InlineGrid columns={{ xs: 1, sm: 2, md: 4 }} gap="400">
+          {[
+            { label: t("home.importedOrders"), value: result.orders, href: "/app/orders" },
+            { label: t("home.readyOrders"), value: result.ready, href: "/app/orders?status=READY" },
+            { label: t("home.trackedShipments"), value: result.shipments, href: "/app/shipments" },
+            { label: t("home.openReturns"), value: result.returns, href: "/app/returns" },
+          ].map(({ label, value, href }) => (
+            <Card key={href}>
+              <BlockStack gap="200">
+                <Text as="h2" variant="headingMd">{label}</Text>
+                <Text as="p" variant="headingXl"><Ltr>{integer(value)}</Ltr></Text>
+                <Link to={href}>{t("common.open")}</Link>
               </BlockStack>
             </Card>
-          </Layout.Section>
-
-          <Layout.Section variant="oneHalf">
-            <Card>
-              <BlockStack gap="400">
-                <Text as="h2" variant="headingMd">Customer Risk Distribution</Text>
-                <div style={{ minHeight: "300px", display: 'flex', justifyContent: 'center' }}>
-                  <ResponsiveContainer width="100%" height={300}>
-                    <PieChart>
-                      <Pie
-                        data={trustData}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={60}
-                        outerRadius={80}
-                        paddingAngle={5}
-                        dataKey="value"
-                      >
-                        {trustData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-                <InlineGrid columns={3} gap="200">
-                  {trustData.map((entry) => (
-                    <BlockStack key={entry.name} align="center">
-                      <div style={{ width: 10, height: 10, borderRadius: '50%', backgroundColor: entry.color, marginBottom: 4 }} />
-                      <Text as="span" variant="bodySm" tone="subdued">{entry.name}</Text>
-                    </BlockStack>
-                  ))}
-                </InlineGrid>
+          ))}
+        </InlineGrid>
+        <InlineGrid columns={{ xs: 1, md: 2 }} gap="400">
+          <Card>
+            <BlockStack gap="300">
+              <InlineStack align="space-between" blockAlign="center">
+                <Text as="h2" variant="headingMd">{t("home.shopifySync")}</Text>
+                <Badge tone={result.failedSync ? "attention" : result.lastSync ? "success" : "info"}>
+                  {result.failedSync ? t("home.unresolvedJobs", { n: result.failedSync }) : result.lastSync ? t("home.synced") : t("home.setupNeeded")}
+                </Badge>
+              </InlineStack>
+              <Text as="p">
+                {result.lastSync ? t("home.lastSync", { when: dateTime(result.lastSync) }) : t("home.syncHint")}
+              </Text>
+              {result.lastSync && !result.hasShopifyOrder && (
+                <Text as="p" tone="subdued">{t("home.noImported")}</Text>
+              )}
+              <Link to="/app/orders">{t("home.reviewOrders")}</Link>
+            </BlockStack>
+          </Card>
+          <Card>
+            <BlockStack gap="300">
+              <Text as="h2" variant="headingMd">{t("home.storeSetup")}</Text>
+              <BlockStack gap="200">
+                {setup.map(({ label, href, complete }) => (
+                  <InlineStack key={href} align="space-between" gap="200" blockAlign="center">
+                    <Link to={href}>{label}</Link>
+                    <Badge tone={complete ? "success" : undefined}>{complete ? t("home.complete") : t("home.pending")}</Badge>
+                  </InlineStack>
+                ))}
               </BlockStack>
-            </Card>
-          </Layout.Section>
-        </Layout>
-
-        {/* Quick Actions */}
-        <Layout>
-          <Layout.Section>
-            <Card>
-              <BlockStack gap="400">
-                <Text as="h2" variant="headingMd">Quick Actions</Text>
-                <InlineGrid columns={4} gap="400">
-                  <a href="/app/couriers" style={{ textDecoration: 'none' }}>
-                    <Box padding="400" background="bg-surface-secondary" borderRadius="200">
-                      <BlockStack align="center" gap="200">
-                        <Text as="h3" variant="headingSm">Connect Courier</Text>
-                        <Text as="p" variant="bodySm" tone="subdued">Manage API Keys</Text>
-                      </BlockStack>
-                    </Box>
-                  </a>
-                  <a href="/app/customers" style={{ textDecoration: 'none' }}>
-                    <Box padding="400" background="bg-surface-secondary" borderRadius="200">
-                      <BlockStack align="center" gap="200">
-                        <Text as="h3" variant="headingSm">Lookup Customer</Text>
-                        <Text as="p" variant="bodySm" tone="subdued">Check Trust Score</Text>
-                      </BlockStack>
-                    </Box>
-                  </a>
-                  <a href="/app/api/sync" target="_blank" style={{ textDecoration: 'none' }}>
-                    <Box padding="400" background="bg-surface-secondary" borderRadius="200">
-                      <BlockStack align="center" gap="200">
-                        <Text as="h3" variant="headingSm">Trigger Sync</Text>
-                        <Text as="p" variant="bodySm" tone="subdued">Force Data Update</Text>
-                      </BlockStack>
-                    </Box>
-                  </a>
-                </InlineGrid>
-              </BlockStack>
-            </Card>
-          </Layout.Section>
-        </Layout>
-
+              <InlineStack gap="300">
+                {result.financeAccess ? <Link to="/app/costs">{t("home.skuCosts")}</Link> : null}
+                {result.financeAccess ? <Link to="/app/payments">{t("home.prepaidTransactions")}</Link> : null}
+                {result.supportAccess ? <Link to="/app/tracking">{t("home.trackingLinks")}</Link> : null}
+                {result.ownerAccess ? <Link to="/app/settings">{t("home.teamWorkspace")}</Link> : null}
+              </InlineStack>
+            </BlockStack>
+          </Card>
+        </InlineGrid>
       </BlockStack>
     </Page>
   );
 }
-
-export const headers: HeadersFunction = (headersArgs) => {
-  return boundary.headers(headersArgs);
-};

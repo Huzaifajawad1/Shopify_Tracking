@@ -1,0 +1,58 @@
+// Store-scoped order risk data. Only HMAC references of buyer phone and address are stored.
+model OrderRiskSettings {
+  shop                String   @id
+  duplicateWindowHours Int     @default(48)
+  highRiskReturnRatio Float    @default(0.5)
+  minOrdersForRatio   Int      @default(2)
+  autoHoldHigh        Boolean  @default(false)
+  updatedAt           DateTime @updatedAt
+}
+
+model OrderRiskProfile {
+  id          String   @id @default(cuid())
+  shop        String
+  phoneRef    String
+  orders      Int      @default(0)
+  delivered   Int      @default(0)
+  returned    Int      @default(0)
+  cancelled   Int      @default(0)
+  lastSeenAt  DateTime
+  updatedAt   DateTime @updatedAt
+
+  @@unique([shop, phoneRef])
+  @@index([shop, lastSeenAt])
+}
+
+model OrderRiskAssessment {
+  id                String   @id @default(cuid())
+  shop              String
+  orderId           String
+  score             Int
+  level             String
+  reasons           String[] @default([])
+  phoneRef          String?
+  addressRef        String?
+  duplicateOfOrderIds String[] @default([])
+  holdRecommended   Boolean  @default(false)
+  assessedAt        DateTime @default(now())
+  sourceRevision    String
+
+  @@unique([shop, orderId])
+  @@index([shop, assessedAt])
+  @@index([shop, level, assessedAt])
+  @@index([shop, phoneRef])
+  @@index([shop, addressRef])
+}
+
+model OrderRiskBlock {
+  id        String   @id @default(cuid())
+  shop      String
+  phoneRef  String
+  phoneHint String
+  reason    String
+  createdBy String
+  createdAt DateTime @default(now())
+
+  @@unique([shop, phoneRef])
+  @@index([shop, createdAt])
+}

@@ -1,0 +1,13 @@
+model InventoryStockWatch {
+  id           String         @id @default(cuid())
+  shop         String
+  itemId       String
+  locationId   String
+  itemLabel    String
+  locationName String
+  threshold    Int
+  workspace    StoreWorkspace @relation(fields: [shop], references: [shop], onDelete: Cascade)
+
+  @@unique([shop, itemId, locationId])
+  @@index([shop, id])
+}

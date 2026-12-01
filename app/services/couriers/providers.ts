@@ -1,0 +1,256 @@
+import type { CourierCapability } from "./types";
+
+export type CredentialField = {
+  key: string;
+  label: string;
+  secret: boolean;
+  /** Regular expression source the whole value must match. */
+  pattern?: string;
+  help?: string;
+  optional?: boolean;
+};
+
+export const settingKeys = ["originCity", "serviceType", "defaultWeightGrams", "shipperProfileId", "apiBaseUrl"] as const;
+export type SettingKey = (typeof settingKeys)[number];
+
+export type ApiEvidence = "official" | "secondary" | "none";
+
+type ProviderEntry = {
+  name: string;
+  merchantPortal: string;
+  /** Contains `{tracking}`. Empty when no public URL pattern is confirmed. */
+  trackingUrl: string;
+  /** Generic public tracking page, used when no per-parcel template is known. */
+  trackingPortal: string;
+  credentialFields: readonly CredentialField[];
+  settingsFields: readonly SettingKey[];
+  capabilities: readonly CourierCapability[];
+  apiEvidence: ApiEvidence;
+  sourceUrl: string;
+  /** True when the connector can look a booking up by our order reference (Leopards getShipmentDetailsByOrderID). */
+  duplicateLookup?: boolean;
+  /** Shortest gap between tracking polls for one shipment. Undocumented rate limits default to 30 minutes. */
+  minTrackingIntervalMinutes: number;
+};
+
+/** Courier research documents no rate limit for any courier, so every courier keeps at least this gap. */
+export const undocumentedRateLimitFloorMinutes = 30;
+export const trackingIntervalOptions = [15, 30, 60, 120] as const;
+export const defaultTrackingIntervalMinutes = 60;
+
+const apiKey = (label: string, help?: string): CredentialField => ({ key: "apiKey", label, secret: true, help });
+const login = (): CredentialField[] => [
+  { key: "username", label: "Login (email or username)", secret: false },
+  { key: "password", label: "Password", secret: true },
+];
+const allSettings: readonly SettingKey[] = ["originCity", "serviceType", "defaultWeightGrams", "shipperProfileId"];
+const settingsWithApiBase: readonly SettingKey[] = [...allSettings, "apiBaseUrl"];
+const none: readonly CourierCapability[] = [];
+
+function entry(
+  name: string, merchantPortal: string, credentialFields: readonly CredentialField[],
+  extra: Partial<ProviderEntry> = {},
+): ProviderEntry {
+  return {
+    name, merchantPortal, trackingUrl: "", trackingPortal: "", credentialFields,
+    settingsFields: allSettings, capabilities: none, apiEvidence: "none", sourceUrl: "",
+    minTrackingIntervalMinutes: undocumentedRateLimitFloorMinutes, ...extra,
+  };
+}
+
+const regional = "https://apps.shopify.com/";
+const tcsHelp = "This TCS connector is unverified until a test booking succeeds on your account.";
+const traxHelp = "This Trax connector is unverified until a test booking succeeds on your account.";
+
+// Credential field lists below are best-known placeholders. Adapter authors finalize them
+// together with the adapter. Capabilities stay empty until an adapter ships with fixture tests.
+export const courierProviders = {
+  POSTEX: entry("PostEx", "https://merchant.postex.pk/", [
+    { key: "token", label: "PostEx merchant API token", secret: true, pattern: "[!-~]{1,1024}" },
+    {
+      key: "pickupAddressCode", label: "Pickup address code", secret: false, optional: true, pattern: "[A-Za-z0-9_-]{1,40}",
+      help: "The code of a pickup address registered in the PostEx portal. Leave blank to use the account default.",
+    },
+    {
+      key: "storeAddressCode", label: "Store (return) address code", secret: false, optional: true, pattern: "[A-Za-z0-9_-]{1,40}",
+      help: "The code of a registered return address, if PostEx asks for one.",
+    },
+  ], {
+    trackingPortal: "https://merchant.postex.pk/track-order",
+    capabilities: ["book", "cancel", "track", "label", "payments", "cities"],
+    apiEvidence: "official",
+    sourceUrl: "https://merchant-api-guide.s3.ap-south-1.amazonaws.com/PostEx-COD_API_Integration_Guide_V4.1.9.pdf",
+  }),
+  TCS: entry("TCS", "https://envio.tcscourier.com/", [
+    { key: "bearerToken", label: "Bearer token (or use client ID and secret)", secret: true, optional: true, pattern: "[!-~]{1,4096}", help: tcsHelp },
+    { key: "clientId", label: "Client ID", secret: false, optional: true, pattern: "[!-~]{1,256}", help: tcsHelp },
+    { key: "clientSecret", label: "Client secret", secret: true, optional: true, pattern: "[!-~]{1,256}", help: tcsHelp },
+    { key: "username", label: "eCom username", secret: false, pattern: "[ -~]{1,200}", help: tcsHelp },
+    { key: "password", label: "eCom password", secret: true, pattern: "[ -~]{1,200}", help: tcsHelp },
+    { key: "customerNo", label: "Customer number", secret: false, pattern: "[A-Za-z0-9-]{1,40}", help: tcsHelp },
+    { key: "accountNo", label: "TCS account number", secret: false, pattern: "[A-Za-z0-9-]{1,40}", help: tcsHelp },
+    { key: "costCenterCode", label: "Cost centre code", secret: false, pattern: "[A-Za-z0-9-]{1,40}", help: tcsHelp },
+  ], {
+    trackingPortal: "https://www.tcsexpress.com/track",
+    capabilities: ["label", "payments"],
+    settingsFields: settingsWithApiBase,
+    apiEvidence: "secondary",
+    sourceUrl: "https://github.com/Aitzazbakht/tcs-courier-connector",
+  }),
+  LEOPARDS: entry("Leopards", "https://ecom.leopardscourier.com/", [
+    { key: "apiKey", label: "API key", secret: true, pattern: "[!-~]{1,256}" },
+    { key: "apiPassword", label: "API password", secret: true, pattern: "[!-~]{1,256}" },
+  ], {
+    trackingPortal: "https://pk.leopardscourier.com/shipment_tracking_view",
+    capabilities: ["book", "cancel", "track", "cities", "payments"],
+    duplicateLookup: true,
+    apiEvidence: "official",
+    sourceUrl: "https://github.com/arhumayunarain/shopify-courier-tracking/blob/main/Doc/eCom-Merchant-APIs-V2.pdf",
+  }),
+  TRAX: entry("Trax", "https://sonic.pk/cod/login", [
+    { key: "apiKey", label: "API key", secret: true, pattern: "[!-~]{1,1024}", help: traxHelp },
+    { key: "productTypeId", label: "Product type ID", secret: false, optional: true, pattern: "\\d{1,6}", help: `${traxHelp} Take the ID from the product type appendix of your Sonic API document.` },
+    { key: "defaultEmail", label: "Email for consignees", secret: false, optional: true, pattern: "[^\\s@]{1,64}@[^\\s@]{1,190}", help: `${traxHelp} Trax appears to require a consignee email, and Shopify orders may have none.` },
+  ], {
+    capabilities: ["book", "cancel", "track", "label", "cities"],
+    settingsFields: settingsWithApiBase,
+    apiEvidence: "secondary",
+    sourceUrl: "https://github.com/scientist444/battery-hub",
+  }),
+  MP: entry("M&P", "https://mnpcourier.com/", [
+    { key: "username", label: "Username", secret: false, pattern: "[ -~]{1,200}" },
+    { key: "password", label: "Password", secret: true, pattern: "[ -~]{1,200}" },
+    { key: "accountNo", label: "Account number", secret: false, pattern: "[A-Za-z0-9-]{1,40}" },
+    { key: "locationId", label: "Location ID", secret: false, pattern: "\\d{1,9}" },
+    { key: "insertType", label: "Insert type", secret: false, pattern: "\\d{1,9}", help: "A number M&P assigns to your account, for example 19." },
+    { key: "returnLocation", label: "Return location ID", secret: false, pattern: "\\d{1,9}" },
+    { key: "subAccountId", label: "Sub-account ID", secret: false, optional: true, pattern: "\\d{1,9}" },
+  ], {
+    capabilities: ["book", "cancel", "track", "cities"],
+    apiEvidence: "official",
+    sourceUrl: "https://mnpcourier.com/mycodapi/swagger",
+  }),
+  // Public tracking endpoint needs no credentials. The login ID is kept optional for the account record only.
+  CALL_COURIER: entry("Call Courier", "", [
+    { key: "loginId", label: "Login ID (optional, not needed for tracking)", secret: false, optional: true },
+  ], {
+    capabilities: ["track"],
+    apiEvidence: "secondary",
+    sourceUrl: "https://github.com/HuzaifaIrfan-Web/callcourier_com_pk-api-plugin",
+  }),
+  SWYFT: entry("Swyft", "", [apiKey("API key")]),
+  BLUEEX: entry("BlueEx", "", login()),
+  DAEWOO: entry("Daewoo FastEx", "", login()),
+  PAKISTAN_POST: entry("Pakistan Post", "https://ep.gov.pk/", []),
+  COURIERX: entry("CourierX", "", [apiKey("API key")]),
+  BLINKEX: entry("BlinkEx", "", [apiKey("API key")]),
+  ACTIVE: entry("Active Courier", "", [apiKey("API key")]),
+  BOURAQ: entry("Bouraq Express", "", [apiKey("API key")]),
+  DARAZ_DEX: entry("Daraz Express (DEX)", "", [], {
+    apiEvidence: "none", sourceUrl: `${regional}darazlogistics`,
+  }),
+  DODELIVER: entry("Do Deliver", "https://portal.dodeliver.com.pk/", [apiKey("API key")], {
+    apiEvidence: "secondary", sourceUrl: "https://wordpress.org/plugins/do-deliver-orders/",
+  }),
+  AHL: entry("AHL (AHLogistic)", "", [apiKey("API key")]),
+  CITYLINE: entry("City Line (City Courier)", "", [apiKey("API key")]),
+  RUN: entry("Run Courier", "", login(), { sourceUrl: `${regional}run-connect` }),
+  DIGIDOKAAN: entry("DigiDokaan", "", [apiKey("API key")]),
+  ASAN: entry("Asan Courier", "", [apiKey("API key")]),
+  DASTAQ: entry("Dastaq Logistics", "", [apiKey("API key")]),
+  // CSV-only entries: no public API contract was found, so they stay on portal CSV, tracking import and manual status.
+  // The portal address is set only where an official or first-party source names the domain.
+  TRANZO: entry("Tranzo", "https://tranzo.pk/", [], { sourceUrl: "https://tranzo.pk/services" }),
+  INSTA_WORLD: entry("Insta World", "", []),
+  RIDER_TPL: entry("Rider (TPL)", "https://withrider.com/", [], { sourceUrl: "https://gobi.vc/rider-takes-off-with-us3-1-m-seed-round-to-courier-pakistan-businesses-into-21st-century/" }),
+  OSHI: entry("Oshi Courier", "https://oshicourier.pk/", [], { sourceUrl: "https://oshicourier.pk/" }),
+  SMARTLANE: entry("Smartlane", "", [], { sourceUrl: `${regional}smartlane` }),
+  ROCKET: entry("Rocket Courier", "", [], { sourceUrl: `${regional}rocket-courier` }),
+  BARQ_RAFTAR: entry("Barq Raftar", "https://barqraftar.pk/", []),
+  ARTEX: entry("Artex", "", []),
+  TING: entry("Ting", "", []),
+  NCS: entry("NCS", "", []),
+  RADIPO: entry("Radipo", "", []),
+  TQS: entry("TQS", "", []),
+  SHOOTER: entry("Shooter", "", []),
+  DESHI: entry("Deshi", "", []),
+  SHIP_NOC: entry("Ship NOC", "", []),
+  FALCOMAIL: entry("Falcomail", "", []),
+  BARQ_XPRESS: entry("Barq Xpress", "", []),
+  COURIERX_NEXT: entry("Courierx Next", "", []),
+  // Own riders are handled by the riders module. No credentials, no connector.
+  SELF: entry("Own riders", "", [], { settingsFields: [] }),
+  OTHER: entry("Other courier", "", [], { settingsFields: [] }),
+} as const satisfies Record<string, ProviderEntry>;
+
+export type CourierProvider = keyof typeof courierProviders;
+
+export const courierSignupLinks = [
+  { provider: "POSTEX", url: "https://postex.pk/signup" },
+  { provider: "TCS", url: "https://www.tcsexpress.com/ecom" },
+  { provider: "LEOPARDS", url: "https://pk.leopardscourier.com/corporate_account" },
+  // No public signup page is documented for these two. The links go to the courier's own domain from the readiness report.
+  { provider: "MP", url: "https://mnpcourier.com/" },
+  { provider: "TRAX", url: "https://sonic.pk/" },
+] as const satisfies ReadonlyArray<{ provider: CourierProvider; url: string }>;
+
+export function isCourierProvider(value: string): value is CourierProvider {
+  return Object.hasOwn(courierProviders, value);
+}
+
+export function courierProvider(value: string): ProviderEntry {
+  return isCourierProvider(value) ? courierProviders[value] : courierProviders.OTHER;
+}
+
+export function providerCapabilities(value: string): readonly CourierCapability[] {
+  return courierProvider(value).capabilities;
+}
+
+export function hasCapability(provider: string, capability: CourierCapability) {
+  return providerCapabilities(provider).includes(capability);
+}
+
+export function trackingLink(provider: string, trackingNumber: string) {
+  const { trackingUrl } = courierProvider(provider);
+  return trackingUrl ? trackingUrl.replace("{tracking}", encodeURIComponent(trackingNumber)) : "";
+}
+
+/** Poll gap actually used for a courier: the shop's choice, never below that courier's minimum. */
+export function effectiveTrackingIntervalMinutes(provider: string, shopMinutes: number) {
+  return Math.max(shopMinutes, courierProvider(provider).minTrackingIntervalMinutes);
+}
+
+export function isTrackingInterval(value: number): value is (typeof trackingIntervalOptions)[number] {
+  return (trackingIntervalOptions as readonly number[]).includes(value);
+}
+
+/**
+ * Documented API hosts per provider, for the per-account API address override (UAT or test environment).
+ * Sources: TCS sandbox devconnect and production ociconnect (docs/research/courier-apis-major.md section 4, secondary);
+ * Trax live sonic.pk and testing app.sonic.pk (same file, section 5, secondary). The default is always production.
+ */
+export const apiBaseOverrides = {
+  TCS: { production: "https://ociconnect.tcscourier.com/", hosts: ["ociconnect.tcscourier.com", "devconnect.tcscourier.com"], path: "/" },
+  TRAX: { production: "https://sonic.pk/api/", hosts: ["sonic.pk", "app.sonic.pk"], path: "/api/" },
+} as const satisfies Partial<Record<CourierProvider, { production: string; hosts: readonly string[]; path: string }>>;
+
+export type ApiBaseResult = { ok: true; url: string } | { ok: false; error: string };
+
+/** Blank means production. Otherwise only https on an allow-listed host of that courier, with the documented path. */
+export function normalizeApiBaseUrl(provider: string, input: string | undefined): ApiBaseResult {
+  if (!Object.hasOwn(apiBaseOverrides, provider)) return { ok: false, error: "This courier has no API address setting." };
+  const rule = apiBaseOverrides[provider as keyof typeof apiBaseOverrides];
+  const text = (input ?? "").trim();
+  if (!text) return { ok: true, url: rule.production };
+  const refuse = { ok: false, error: `Enter an https address on ${rule.hosts.join(" or ")}, for example ${rule.production}` } as const;
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    return refuse;
+  }
+  const path = url.pathname.endsWith("/") ? url.pathname : `${url.pathname}/`;
+  if (url.protocol !== "https:" || url.username || url.password || url.port || url.search || url.hash
+    || !(rule.hosts as readonly string[]).includes(url.hostname) || path !== rule.path) return refuse;
+  return { ok: true, url: `https://${url.hostname}${rule.path}` };
+}

@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: shopify_dev
+      POSTGRES_USER: shopify_dev
+      POSTGRES_PASSWORD: shopify_dev
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - shopify-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shopify_dev -d shopify_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  shopify-postgres:

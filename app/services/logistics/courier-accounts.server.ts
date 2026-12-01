@@ -1,0 +1,183 @@
+import { randomUUID } from "node:crypto";
+import db from "../../db.server";
+import { sealCredentials, validateCredentials } from "../couriers/credentials.server";
+import { CourierRequestError } from "../couriers/http.server";
+import { courierProvider, hasCapability, isCourierProvider, normalizeApiBaseUrl } from "../couriers/providers";
+import { accountSettings, connectorFor } from "../couriers/registry.server";
+import type { CourierCapability, CourierConnector, CourierSettings } from "../couriers/types";
+import { LogisticsInputError } from "./inputs";
+
+export const publicAccountFields = {
+  id: true, provider: true, label: true, status: true, connectionStatus: true,
+  lastCheckedAt: true, lastError: true, settings: true, directBookingEnabled: true,
+} as const;
+
+type AccountForConnector = {
+  id: string; shop: string; provider: string; status: string;
+  tokenCiphertext: string | null; settings?: unknown;
+};
+
+/** The connector for an account that declares the capability, or a clear fallback message. */
+export function connectorForAccount(
+  account: AccountForConnector, capability: CourierCapability, request: typeof fetch = fetch,
+): CourierConnector {
+  if (!hasCapability(account.provider, capability)) {
+    throw new LogisticsInputError(
+      `${courierProvider(account.provider).name} does not support this action through the app. Use the courier portal.`,
+    );
+  }
+  return connectorFor(account, request);
+}
+
+/** Backward compatible name for the PostEx-only call sites. */
+export function postExFor(account: AccountForConnector) {
+  if (account.provider !== "POSTEX") throw new LogisticsInputError("Use the courier portal or configure an active PostEx account.");
+  return connectorFor(account);
+}
+
+const credentialInput = validateCredentials;
+
+export async function addCourierAccount(
+  shop: string, provider: string, label: string, credentials: Record<string, string>,
+) {
+  if (!isCourierProvider(provider)) throw new LogisticsInputError("Choose a supported courier.");
+  if (!label || label.length > 80) throw new LogisticsInputError("Enter an account label of at most 80 characters.");
+  const supplied = Object.values(credentials).some((value) => value.trim());
+  const api = courierProvider(provider).capabilities.length > 0;
+  if (supplied && !api) {
+    throw new LogisticsInputError("This courier uses its portal and CSV imports in the app.");
+  }
+  const id = randomUUID();
+  const tokenCiphertext = supplied ? sealCredentials({ shop, id, provider }, credentialInput(provider, credentials)) : null;
+  const created = await db.courierAccount.createMany({
+    data: { id, shop, provider, label, tokenCiphertext, connectionStatus: tokenCiphertext ? "CONFIGURED" : "MANUAL" },
+    skipDuplicates: true,
+  });
+  if (!created.count) throw new LogisticsInputError("An account with this label already exists for this courier.");
+  return tokenCiphertext ? "Account added. Check the connection to verify it." : "Manual courier account added.";
+}
+
+export type AccountUpdate = "pause" | "resume" | "replace_credentials" | "check";
+
+export async function updateCourierAccount(
+  shop: string, id: string, update: AccountUpdate, credentials: Record<string, string> = {},
+) {
+  const account = await db.courierAccount.findFirst({ where: { id, shop } });
+  if (!account) throw new LogisticsInputError("Choose an account from this store.");
+
+  if (update === "pause" || update === "resume") {
+    await db.courierAccount.updateMany({
+      where: { id, shop },
+      data: { status: update === "pause" ? "PAUSED" : "ACTIVE", ...(update === "pause" ? { directBookingEnabled: false } : {}) },
+    });
+    return update === "pause" ? "Courier account paused. Direct booking was switched off." : "Courier account resumed.";
+  }
+
+  if (update === "replace_credentials") {
+    if (!isCourierProvider(account.provider) || !courierProvider(account.provider).capabilities.length) {
+      throw new LogisticsInputError("This courier uses its portal and CSV imports in the app.");
+    }
+    await db.courierAccount.updateMany({
+      where: { id, shop },
+      data: {
+        tokenCiphertext: sealCredentials(account, credentialInput(account.provider, credentials)),
+        connectionStatus: "CONFIGURED", lastCheckedAt: null, lastError: null, directBookingEnabled: false,
+      },
+    });
+    return "Credentials replaced. Check the connection to verify them. Direct booking was switched off.";
+  }
+
+  const connector = connectorForAccount(account, checkCapability(account.provider));
+  let message: string | null = null;
+  try {
+    await connector.checkConnection();
+  } catch (error) {
+    if (!(error instanceof CourierRequestError)) throw error;
+    message = error.message;
+  }
+  const checked = await db.courierAccount.updateMany({
+    where: { id, shop, status: "ACTIVE", tokenCiphertext: account.tokenCiphertext },
+    data: {
+      connectionStatus: message ? "ERROR" : "VERIFIED", lastCheckedAt: new Date(), lastError: message,
+      ...(message ? { directBookingEnabled: false } : {}),
+    },
+  });
+  if (!checked.count) throw new LogisticsInputError("The account changed during the check. Check it again.");
+  if (message) throw new LogisticsInputError(message);
+  if (account.provider === "CALL_COURIER") {
+    return "Call Courier is reachable. This is reachability only: it cannot verify your account.";
+  }
+  return `${courierProvider(account.provider).name} accepted the merchant connection.`;
+}
+
+// Any declared capability implies a working connector; use the first one to reach connectorFor.
+function checkCapability(provider: string): CourierCapability {
+  const [first] = courierProvider(provider).capabilities;
+  if (!first) throw new LogisticsInputError("Use the courier portal batch and CSV import for this courier.");
+  return first;
+}
+
+export function parseSettings(provider: string, input: Record<string, string>): CourierSettings {
+  const { settingsFields } = courierProvider(provider);
+  const settings: CourierSettings = {};
+  if (settingsFields.includes("originCity") && input.originCity) {
+    if (input.originCity.length > 60) throw new LogisticsInputError("Enter an origin city of at most 60 characters.");
+    settings.originCity = input.originCity;
+  }
+  if (settingsFields.includes("serviceType") && input.serviceType) {
+    if (input.serviceType.length > 40) throw new LogisticsInputError("Enter a service type of at most 40 characters.");
+    settings.serviceType = input.serviceType;
+  }
+  if (settingsFields.includes("defaultWeightGrams") && input.defaultWeightGrams) {
+    if (!/^\d{1,6}$/.test(input.defaultWeightGrams) || Number(input.defaultWeightGrams) < 1) {
+      throw new LogisticsInputError("Enter the default parcel weight in grams, from 1 to 999999.");
+    }
+    settings.defaultWeightGrams = Number(input.defaultWeightGrams);
+  }
+  if (settingsFields.includes("shipperProfileId") && input.shipperProfileId) {
+    settings.shipperProfileId = input.shipperProfileId;
+  }
+  if (settingsFields.includes("apiBaseUrl") && input.apiBaseUrl) {
+    const base = normalizeApiBaseUrl(provider, input.apiBaseUrl);
+    if (!base.ok) throw new LogisticsInputError(base.error);
+    settings.apiBaseUrl = base.url;
+  }
+  if (input.autoFulfill === "on") settings.autoFulfill = true;
+  return settings;
+}
+
+export async function saveAccountSettings(shop: string, id: string, input: Record<string, string>) {
+  const account = await db.courierAccount.findFirst({ where: { id, shop }, select: { provider: true } });
+  if (!account) throw new LogisticsInputError("Choose an account from this store.");
+  const settings = parseSettings(account.provider, input);
+  if (settings.shipperProfileId) {
+    const profile = await db.shipperProfile.findFirst({ where: { shop, id: settings.shipperProfileId }, select: { id: true } });
+    if (!profile) throw new LogisticsInputError("Choose a shipper profile from this store.");
+  }
+  await db.courierAccount.updateMany({ where: { id, shop }, data: { settings } });
+  return "Courier settings saved.";
+}
+
+export async function setDirectBooking(shop: string, id: string, enabled: boolean) {
+  const account = await db.courierAccount.findFirst({ where: { id, shop } });
+  if (!account) throw new LogisticsInputError("Choose an account from this store.");
+  if (enabled) {
+    if (!hasCapability(account.provider, "book")) {
+      throw new LogisticsInputError("This courier does not support booking through the app yet. Use the portal batch.");
+    }
+    if (account.status !== "ACTIVE" || account.connectionStatus !== "VERIFIED") {
+      throw new LogisticsInputError("Check the connection successfully and keep the account active before enabling direct booking.");
+    }
+    const settings = accountSettings(account.settings);
+    if (!settings.shipperProfileId || !settings.originCity) {
+      throw new LogisticsInputError("Choose a shipper profile and enter the origin city before enabling direct booking.");
+    }
+  }
+  await db.courierAccount.updateMany({
+    where: { id, shop, ...(enabled ? { status: "ACTIVE", connectionStatus: "VERIFIED" } : {}) },
+    data: { directBookingEnabled: enabled },
+  });
+  return enabled
+    ? "Direct booking enabled. Book one test order and confirm it in the courier portal before bulk booking."
+    : "Direct booking disabled.";
+}

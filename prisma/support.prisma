@@ -1,0 +1,74 @@
+model SupportCase {
+  id        String        @id @default(cuid())
+  shop      String
+  orderId   String
+  subject   String
+  status    String        @default("OPEN")
+  openedBy  String
+  updatedBy String
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  order     MerchantOrder @relation(fields: [shop, orderId], references: [shop, id], onDelete: Cascade)
+
+  @@index([shop, status, updatedAt])
+  @@index([shop, orderId])
+}
+
+model WhatsAppConnection {
+  shop            String   @id
+  phoneNumberId   String
+  graphVersion    String
+  templateName    String
+  language        String
+  usesOrderName   Boolean  @default(false)
+  tokenCiphertext String
+  updatedAt       DateTime @updatedAt
+
+  // One Cloud API number can belong to one store: inbound webhooks route by this id.
+  @@unique([phoneNumberId])
+}
+
+model WhatsAppDispatch {
+  id                String        @id @default(cuid())
+  shop              String
+  orderId           String
+  recipientKey      String
+  templateName      String
+  language          String
+  actorId           String
+  status            String        @default("SENDING")
+  providerMessageId String?
+  senderPhoneId     String?
+  deliveryStatus    String?
+  deliveryAt        DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  order             MerchantOrder @relation(fields: [shop, orderId], references: [shop, id], onDelete: Cascade)
+  replies           WhatsAppReply[]
+
+  @@unique([shop, orderId])
+  @@unique([shop, id])
+  @@index([shop, recipientKey])
+  @@index([senderPhoneId, providerMessageId])
+}
+
+model WhatsAppReply {
+  shop          String
+  dispatchId    String
+  messageKey    String
+  bodyCiphertext String
+  sentAt        DateTime
+  dispatch      WhatsAppDispatch @relation(fields: [shop, dispatchId], references: [shop, id], onDelete: Cascade)
+
+  @@id([shop, dispatchId, messageKey])
+  @@index([shop, dispatchId, sentAt])
+}
+
+model WhatsAppSuppression {
+  shop         String
+  recipientKey String
+  updatedBy    String
+  createdAt    DateTime @default(now())
+
+  @@id([shop, recipientKey])
+}

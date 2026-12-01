@@ -1,0 +1,9 @@
+// Per staff user language choice. The store default is StoreWorkspace.locale. Plain id columns, no relations.
+model StaffLocalePreference {
+  shop      String
+  userId    String
+  locale    String
+  updatedAt DateTime @updatedAt
+
+  @@id([shop, userId])
+}

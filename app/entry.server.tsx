@@ -45,7 +45,7 @@ export default async function handleRequest(
         },
         onError(error) {
           responseStatusCode = 500;
-          console.error(error);
+          console.error("App document render failed.", error instanceof Error ? error.name : "Unknown error");
         },
       }
     );

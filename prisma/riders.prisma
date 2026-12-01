@@ -1,0 +1,79 @@
+// Own riders (self-delivery). Riders carry only a two-digit phone hint. Buyer contact details are never stored here.
+model Rider {
+  id         String   @id @default(cuid())
+  shop       String
+  name       String
+  phoneHint  String   @default("")
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  @@unique([shop, id])
+  @@index([shop, active])
+}
+
+model RiderAccessToken {
+  id        String    @id @default(cuid())
+  shop      String
+  riderId   String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdBy String
+  createdAt DateTime  @default(now())
+
+  @@index([shop, riderId, createdAt])
+}
+
+model RiderCounter {
+  shop String @id
+  next Int
+}
+
+model RiderAssignment {
+  id                String    @id @default(cuid())
+  shop              String
+  shipmentId        String
+  riderId           String
+  assignedAt        DateTime  @default(now())
+  assignedBy        String
+  codExpectedMinor  BigInt
+  codCollectedMinor BigInt?
+  collectedAt       DateTime?
+  shortfallReason   String?
+  deliveredAt       DateTime?
+
+  @@unique([shop, shipmentId])
+  @@unique([shop, id])
+  @@index([shop, riderId, deliveredAt])
+}
+
+// Timeline plus idempotency: one row per (shipment, action, client nonce).
+model RiderActionLog {
+  id           String   @id @default(cuid())
+  shop         String
+  assignmentId String
+  shipmentId   String
+  riderId      String
+  action       String
+  nonce        String
+  reason       String?
+  actor        String
+  createdAt    DateTime @default(now())
+
+  @@unique([shop, shipmentId, action, nonce])
+  @@index([shop, assignmentId, createdAt])
+}
+
+model RiderCashHandover {
+  id          String   @id @default(cuid())
+  shop        String
+  riderId     String
+  amountMinor BigInt
+  receivedBy  String
+  receivedAt  DateTime @default(now())
+  note        String   @default("")
+  nonce       String
+
+  @@unique([shop, nonce])
+  @@index([shop, riderId, receivedAt])
+}

@@ -1,73 +1,115 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
 
-// Note that some adapters may set a maximum length for the String type by default, please ensure your strings are long
-// enough when changing adapters.
-// See https://www.prisma.io/docs/orm/reference/prisma-schema-reference#string for more information
 datasource db {
-  provider = "sqlite"
-  url      = "file:dev.sqlite"
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
 model Session {
-  id            String    @id
-  shop          String
-  state         String
-  isOnline      Boolean   @default(false)
-  scope         String?
-  expires       DateTime?
-  accessToken   String
-  userId        BigInt?
-  firstName     String?
-  lastName      String?
-  email         String?
-  accountOwner  Boolean   @default(false)
-  locale        String?
-  collaborator  Boolean?  @default(false)
-  emailVerified Boolean?  @default(false)
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  userScope           String?
+  onlineExpiresIn     Int?
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+
+  @@index([shop])
 }
 
-model StoreCredential {
-  id          String   @id @default(uuid())
+model StoreWorkspace {
+  shop          String        @id
+  displayName   String?
+  timezone      String        @default("Asia/Karachi")
+  locale        String        @default("en")
+  uninstalledAt DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  members       StoreMember[]
+  stockWatches  InventoryStockWatch[]
+  storeSwitchCodes WorkspaceSwitchCode[]
+  storeSwitchLinksFrom WorkspaceSwitchLink[] @relation("StoreSwitchFrom")
+  storeSwitchLinksTo   WorkspaceSwitchLink[] @relation("StoreSwitchTo")
+}
+
+enum StoreRole {
+  OWNER
+  OPERATIONS
+  WAREHOUSE
+  SUPPORT
+  FINANCE
+  VIEWER
+  PENDING
+}
+
+model StoreMember {
   shop        String
-  courierName String
-  apiKey      String   // Encrypted
-  apiSecret   String?  // Encrypted
-  status      String   @default("active")
-  lastSync    DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  userId      String
+  displayName String?
+  role        StoreRole      @default(PENDING)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  workspace   StoreWorkspace @relation(fields: [shop], references: [shop], onDelete: Cascade)
+
+  @@id([shop, userId])
 }
 
-model TrustScore {
-  phoneNumber     String   @id
-  phoneHash       String?
-  totalOrders     Int      @default(0)
-  deliveredOrders Int      @default(0)
-  refusedOrders   Int      @default(0)
-  trustScore      Float    @default(0.0)
-  riskLevel       String   @default("unknown") // low, medium, high
-  lastOrderDate   DateTime?
-  storesOrderedFrom String // JSON string
-  cities          String // JSON string
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+enum ShopifyJobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
 }
 
-model OrderLog {
-  id             String   @id @default(uuid())
-  shopifyOrderId String
-  shop           String
-  customerPhone  String
-  trackingNumber String?
-  courierName    String?
-  orderValue     Float?
-  status         String
-  deliveryDate   DateTime?
-  city           String?
-  createdAt      DateTime @default(now())
+model ShopifyJob {
+  id          String           @id @default(cuid())
+  shop        String
+  eventId     String
+  topic       String
+  resourceId  String
+  status      ShopifyJobStatus @default(PENDING)
+  attempts    Int              @default(0)
+  runAfter    DateTime         @default(now())
+  lockedUntil DateTime?
+  lockId      String?
+  lastError   String?
+  createdAt   DateTime         @default(now())
+  completedAt DateTime?
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([shop, eventId])
+  @@index([status, runAfter])
+  @@index([shop, status])
+}
+
+model DataAccessRequest {
+  shop        String
+  requestId   String
+  customerId  String?
+  orderIds    String[]
+  status      String    @default("PENDING")
+  createdAt   DateTime  @default(now())
+  fulfilledAt DateTime?
+
+  @@id([shop, requestId])
+}
+
+model RedactedOrder {
+  shop       String
+  externalId String
+  createdAt  DateTime @default(now())
+
+  @@id([shop, externalId])
 }
