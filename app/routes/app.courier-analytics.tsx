@@ -4,7 +4,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import { Form, Link, useLoaderData } from "react-router";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { PrivateDownload } from "../components/private-download";
-import { formatMinorUnits } from "../services/channel-money";
+import { displayMinorUnits } from "../services/channel-money";
 import {
   agingBuckets, formatRatio, moneyKey, parseAnalyticsFilters, shipmentStatuses,
 } from "../services/courier-analytics";
@@ -48,7 +48,7 @@ const days = (value: number | null) => (value === null ? "—" : value.toFixed(1
 
 function moneyCells(entries: Record<string, string>[] | undefined, field: keyof CourierMoney) {
   if (!entries?.length) return "—";
-  return entries.map((entry) => formatMinorUnits(entry[field], entry.currency)).join(", ");
+  return entries.map((entry) => displayMinorUnits(entry[field], entry.currency)).join(", ");
 }
 
 function Charts({ rows }: { rows: ReturnType<typeof useLoaderData<typeof loader>>["couriers"] }) {

@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "node:test";
 import { catalogues, locales, t, formatPkr, formatInteger, formatDate, interpolate, localeAttrs, parseLocale, placeholders } from "../app/i18n";
+import { displayMinorUnits } from "../app/services/channel-money";
 import { modules } from "../app/i18n/messages";
 import { Ltr, LanguageSwitch, LocaleRoot } from "../app/i18n/react";
 import { resolvePublicLocale } from "../app/i18n/public.server";
@@ -107,4 +108,12 @@ test("public locale: query beats cookie beats store default", () => {
   assert.equal(asked.locale, "en");
   assert.match(asked.setCookie ?? "", /^lang=en; Path=\//);
   assert.equal(resolvePublicLocale(req("https://x.test/track/a?lang=zz", "lang=bad"), "garbage").locale, "en");
+});
+
+test("displayMinorUnits formats PKR like the rest of the app and leaves other currencies unchanged", () => {
+  assert.equal(displayMinorUnits("899850", "PKR"), "PKR 8,998.50");
+  assert.equal(displayMinorUnits("250000", "PKR"), "PKR 2,500");
+  assert.equal(displayMinorUnits("0", "PKR"), "PKR 0");
+  assert.equal(displayMinorUnits("-249950", "PKR"), "-PKR 2,499.50");
+  assert.equal(displayMinorUnits("12345", "USD"), "USD 123.45");
 });
