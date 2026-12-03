@@ -20,6 +20,7 @@ import { requireStore } from "../services/store-access.server";
 import { hasStorePermission } from "../services/store-roles";
 import { clearPartyPhone, reminderPartyInfo, sendManualReminder } from "../services/ledger/reminders.server";
 import db from "../db.server";
+import { StateTextField } from "../components/state-text-field";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { session, role } = await requireStore(request, financeReadPermission);
@@ -102,6 +103,9 @@ export default function KhataParty() {
   const { side } = describeBalance(net);
   const [dir, setDir] = useState(party.kind === "SUPPLIER" ? "GOT" : "GAVE");
   const [amount, setAmount] = useState("");
+  const [dueOn, setDueOn] = useState("");
+  const [reference, setReference] = useState("");
+  const [note, setNote] = useState("");
   const [date, setDate] = useState(detail.today);
   const [meth, setMeth] = useState("CASH");
   const [toCash, setToCash] = useState(false);
@@ -185,9 +189,9 @@ export default function KhataParty() {
                 <TextField label={t("common.date")} name="occurredOn" type="date" value={date} onChange={setDate} autoComplete="off" />
                 <Select label={t("khata.method")} name="method" value={meth} onChange={(value) => { setMeth(value); setAccount(defaultAccountFor(value as (typeof methods)[number])); }}
                   options={methods.map((value) => ({ label: t(`khata.m${value}` as MessageKey), value }))} />
-                <TextField label={t("khata.dueOptional")} name="dueOn" type="date" autoComplete="off" />
-                <TextField label={t("khata.referenceOptional")} name="reference" autoComplete="off" maxLength={120} />
-                <TextField label={t("khata.noteOptional")} name="note" autoComplete="off" maxLength={300} />
+                <TextField label={t("khata.dueOptional")} name="dueOn" type="date" value={dueOn} onChange={setDueOn} autoComplete="off" />
+                <TextField label={t("khata.referenceOptional")} name="reference" value={reference} onChange={setReference} autoComplete="off" maxLength={120} />
+                <TextField label={t("khata.noteOptional")} name="note" value={note} onChange={setNote} autoComplete="off" maxLength={300} />
                 {moves && (
                   <>
                     <Checkbox label={t("khata.alsoCashBook")} name="postToCashbook" value="yes" checked={toCash} onChange={setToCash} />
@@ -209,8 +213,8 @@ export default function KhataParty() {
                 <Text as="h2" variant="headingMd">{t("khata.postBillTitle")}</Text>
                 <Text as="p" tone="subdued">{t("khata.postBillHelp")}</Text>
                 <Select label={t("khata.receipt")} name="receiptId" options={detail.unposted.map((receipt) => ({ label: receipt.label, value: receipt.id }))} />
-                <TextField label={t("khata.billAmountRs")} name="amount" autoComplete="off" inputMode="decimal" />
-                <TextField label={t("khata.dueOptional")} name="dueOn" type="date" autoComplete="off" />
+                <StateTextField label={t("khata.billAmountRs")} name="amount" inputMode="decimal" />
+                <StateTextField label={t("khata.dueOptional")} name="dueOn" type="date" />
                 <InlineStack><Button submit disabled={busy}>{t("khata.postBill")}</Button></InlineStack>
               </BlockStack>
             </Form>
@@ -222,8 +226,8 @@ export default function KhataParty() {
               <input type="hidden" name="intent" value="postOrder" />
               <BlockStack gap="300">
                 <Text as="h2" variant="headingMd">{t("khata.postOrderTitle")}</Text>
-                <TextField label={t("khata.orderRef")} name="orderRef" autoComplete="off" helpText={t("khata.orderRefHelp")} />
-                <TextField label={t("khata.dueOptional")} name="dueOn" type="date" autoComplete="off" />
+                <StateTextField label={t("khata.orderRef")} name="orderRef" helpText={t("khata.orderRefHelp")} />
+                <StateTextField label={t("khata.dueOptional")} name="dueOn" type="date" />
                 <Checkbox label={t("khata.allowCod")} name="allowCod" value="yes" checked={allowCod} onChange={setAllowCod} />
                 <InlineStack><Button submit disabled={busy}>{t("khata.postOrder")}</Button></InlineStack>
               </BlockStack>
@@ -240,7 +244,7 @@ export default function KhataParty() {
                   {t("khata.cloudHelp")}{" "}
                   {detail.reminder.hasSavedNumber ? t("khata.cloudSaved") : party.phoneHint ? t("khata.cloudEnterEnding", { hint: isolateLtr(party.phoneHint) }) : t("khata.cloudEnter")}
                 </Text>
-                <TextField label={t("khata.partyWhatsapp")} name="phone" autoComplete="off" inputMode="tel" />
+                <StateTextField label={t("khata.partyWhatsapp")} name="phone" inputMode="tel" />
                 {!detail.reminder.hasSavedNumber && (
                   <Checkbox label={t("khata.saveNumber")} name="saveNumber" value="yes" checked={saveNumber} onChange={setSaveNumber}
                     helpText={t("khata.saveNumberHelp")} />
@@ -270,7 +274,7 @@ export default function KhataParty() {
                 <Text as="p" tone="subdued">
                   {party.phoneHint ? t("khata.remindHelpEnding", { hint: isolateLtr(party.phoneHint) }) : t("khata.remindHelp")}
                 </Text>
-                <TextField label={t("khata.partyWhatsapp")} name="phone" autoComplete="off" inputMode="tel" />
+                <StateTextField label={t("khata.partyWhatsapp")} name="phone" inputMode="tel" />
                 <InlineStack><Button submit disabled={busy || !party.whatsappOptIn || !party.hasPhone}>{t("khata.prepareReminder")}</Button></InlineStack>
               </BlockStack>
             </Form>
@@ -297,7 +301,7 @@ export default function KhataParty() {
                       <input type="hidden" name="intent" value="reverse" />
                       <input type="hidden" name="entryId" value={entry.id} />
                       <InlineStack gap="200" blockAlign="end">
-                        <TextField label={t("khata.reason")} name="reason" autoComplete="off" maxLength={300} />
+                        <StateTextField label={t("khata.reason")} name="reason" maxLength={300} />
                         <Button submit tone="critical" disabled={busy}>{t("khata.reverseEntry")}</Button>
                       </InlineStack>
                     </Form>
@@ -314,7 +318,7 @@ export default function KhataParty() {
               <input type="hidden" name="intent" value="update" />
               <BlockStack gap="300">
                 <Text as="h2" variant="headingMd">{t("khata.partyDetails")}</Text>
-                <TextField label={party.hasPhone ? t("khata.replaceMobile") : t("khata.mobileOptional")} name="phone" autoComplete="off" inputMode="tel"
+                <StateTextField label={party.hasPhone ? t("khata.replaceMobile") : t("khata.mobileOptional")} name="phone" inputMode="tel"
                   helpText={t("khata.replaceMobileHelp")} />
                 <Checkbox label="This party agreed to receive WhatsApp payment reminders" name="whatsappOptIn" value="yes" checked={optIn} onChange={setOptIn} />
                 <TextField label={t("khata.creditLimitOptional")} name="creditLimit" value={limit} onChange={setLimit} autoComplete="off" inputMode="decimal"

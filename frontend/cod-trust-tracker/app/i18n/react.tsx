@@ -40,8 +40,8 @@ export function LocaleRoot({ locale, children, className }: { locale: Locale; ch
 }
 
 /** Numbers, amounts, phone numbers and tracking codes: always left-to-right so they stay copyable. */
-export function Ltr({ children }: { children?: ReactNode }) {
-  return <span dir="ltr" style={{ unicodeBidi: "isolate" }}>{children}</span>;
+export function Ltr({ children, nowrap }: { children?: ReactNode; nowrap?: boolean }) {
+  return <span dir="ltr" style={nowrap ? { unicodeBidi: "isolate", whiteSpace: "nowrap" } : { unicodeBidi: "isolate" }}>{children}</span>;
 }
 
 /** Plain-link language switch for public pages. Works without JavaScript; the loader stores the choice in a cookie. */

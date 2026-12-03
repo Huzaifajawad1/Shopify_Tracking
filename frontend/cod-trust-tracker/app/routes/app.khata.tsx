@@ -71,6 +71,8 @@ export default function Khata() {
   const [phone, setPhone] = useState("");
   const [optIn, setOptIn] = useState(false);
   const [supplierId, setSupplierId] = useState("");
+  const [creditLimit, setCreditLimit] = useState("");
+  const [notes, setNotes] = useState("");
   const courierParties = result.parties.filter((party) => party.kind === "COURIER" && !party.archivedAt);
   const courierOwes = courierParties.reduce((sum, party) => sum + (BigInt(party.netMinor) > 0n ? BigInt(party.netMinor) : 0n), 0n);
 
@@ -173,8 +175,8 @@ export default function Khata() {
                     options={[{ label: t("khata.notLinked"), value: "" }, ...result.suppliers.map(({ id, name: label }) => ({ label, value: id }))]}
                     helpText={t("khata.linkSupplierHelp")} />
                 )}
-                <TextField label={t("khata.creditLimitOptional")} name="creditLimit" autoComplete="off" inputMode="decimal" />
-                <TextField label={t("khata.notesOptional")} name="notes" autoComplete="off" maxLength={500} />
+                <TextField label={t("khata.creditLimitOptional")} name="creditLimit" value={creditLimit} onChange={setCreditLimit} autoComplete="off" inputMode="decimal" />
+                <TextField label={t("khata.notesOptional")} name="notes" value={notes} onChange={setNotes} autoComplete="off" maxLength={500} />
                 <InlineStack><Button submit variant="primary" disabled={busy || !name.trim()}>{t("khata.addPartyBtn")}</Button></InlineStack>
               </BlockStack>
             </Form>
