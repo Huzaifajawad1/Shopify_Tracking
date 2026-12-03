@@ -14,6 +14,7 @@ import { field, pick, respond } from "../services/ledger/forms";
 import { financeReadPermission } from "../services/http/finance-read";
 import { requireStore } from "../services/store-access.server";
 import { hasStorePermission } from "../services/store-roles";
+import { StateTextField } from "../components/state-text-field";
 
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -114,7 +115,7 @@ export default function Cashbook() {
                 <TextField label={t("khata.amountRs")} name="amount" value={amount} onChange={setAmount} autoComplete="off" inputMode="decimal" />
                 <Select label={t("khata.category")} name="category" value={category} onChange={setCategory} options={manualCashCategories.map((value) => ({ label: categoryLabel(value), value }))} />
                 <TextField label={t("common.date")} name="occurredOn" type="date" value={date} onChange={setDate} autoComplete="off" />
-                <TextField label={t("khata.referenceOptional")} name="reference" autoComplete="off" maxLength={160} />
+                <StateTextField label={t("khata.referenceOptional")} name="reference" maxLength={160} />
                 <InlineStack><Button submit variant="primary" disabled={busy || !amount.trim()}>{t("khata.saveEntry")}</Button></InlineStack>
               </BlockStack>
             </Form>
@@ -161,7 +162,7 @@ export default function Cashbook() {
                       <input type="hidden" name="account" value={book.account} />
                       <input type="hidden" name="entryId" value={entry.id} />
                       <InlineStack gap="200" blockAlign="end">
-                        <TextField label={t("khata.reason")} name="reason" autoComplete="off" maxLength={300} />
+                        <StateTextField label={t("khata.reason")} name="reason" maxLength={300} />
                         <Button submit tone="critical" disabled={busy}>{t("khata.reverseEntry")}</Button>
                       </InlineStack>
                     </Form>

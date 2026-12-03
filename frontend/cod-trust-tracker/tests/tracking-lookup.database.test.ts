@@ -48,7 +48,7 @@ test("Postgres tracking lookup: uniform misses, phone check, limits, permission 
     orderId = order.id;
     const shipment = await db.shipment.create({ data: {
       shop, orderId: order.id, provider: "SELF", accountId: account.id, trackingNumber: "TRK-1", status: "IN_TRANSIT",
-      statusAt: now, codMinor: 125099n, currency: "PKR",
+      statusAt: now, codMinor: 125099n, currency: "PKR", createdAt: now,
     } });
     await db.shipmentEvent.create({ data: {
       shop, shipmentId: shipment.id, accountId: account.id, eventKey: "e1", source: "TEST", status: "IN_TRANSIT", occurredAt: now, applied: true,

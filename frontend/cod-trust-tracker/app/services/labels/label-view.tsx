@@ -1,3 +1,4 @@
+import { formatPkr } from "../../i18n/locale";
 import { formatMinorUnits } from "../channel-money";
 import { code128Bars } from "./code128";
 import { formatWeightKg, type LabelSettingsValues } from "./label-settings";
@@ -41,7 +42,7 @@ export function LabelView({
       </section>
       <section className="label-cod">
         {cod > 0n ? (
-          <div className={settings.showCodBig ? "label-cod-big" : ""}>COLLECT {formatMinorUnits(label.codMinor, label.currency)}</div>
+          <div className={settings.showCodBig ? "label-cod-big" : ""}>COLLECT {label.currency === "PKR" ? `Rs ${formatPkr(cod, { symbol: false })}` : formatMinorUnits(label.codMinor, label.currency)}</div>
         ) : label.paid ? <div className={settings.showCodBig ? "label-cod-big" : ""}>PREPAID</div>
           : <div className="label-cod-big label-unconfirmed"><strong>PAYMENT NOT CONFIRMED — DO NOT HAND OVER</strong></div>}
       </section>

@@ -85,3 +85,21 @@ test("page rules and weight text", () => {
   assert.equal(formatWeightKg(0), "");
   assert.equal(formatWeightKg(null), "");
 });
+
+test("label COD line uses Rs with thousands separators for PKR and shows paisa only when non-zero", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { LabelView } = await import("../app/services/labels/label-view");
+  const render = (codMinor: string, currency = "PKR") => renderToStaticMarkup(createElement(LabelView, {
+    label: {
+      shipmentId: "s1", courierName: "Test", trackingNumber: "CN123", orderName: "#1001", codMinor, currency, paid: false,
+      pieces: 1, weightGrams: null, shipper: null, consignee: null, consigneeMissing: false, lines: [], note: "",
+    },
+    settings: defaultLabelSettings,
+  }));
+  assert.match(render("250000"), /COLLECT Rs 2,500</);
+  assert.match(render("250050"), /COLLECT Rs 2,500\.50</);
+  assert.match(render("12345678900"), /COLLECT Rs 123,456,789</);
+  assert.doesNotMatch(render("250000"), /PKR/);
+  assert.match(render("250000", "USD"), /COLLECT USD 2500\.00</);
+});
