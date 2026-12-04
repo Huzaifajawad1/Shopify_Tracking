@@ -1,5 +1,4 @@
-import { CourierHttp, CourierRequestError, asRecord, cleanReference } from "../http.server";
-import { normalizeApiBaseUrl } from "../providers";
+import { CourierHttp, CourierRequestError, asRecord, cleanReference, courierApiBase } from "../http.server";
 import type { CourierConnector, CourierPaymentResult, CourierSettings } from "../types";
 
 // SECONDARY evidence only. TCS issues its COD API User Guide privately; these routes come from an
@@ -23,9 +22,7 @@ export class TcsConnector implements CourierConnector {
   constructor(
     private readonly credentials: Record<string, string>, request: typeof fetch = fetch, settings: CourierSettings = {},
   ) {
-    const base = normalizeApiBaseUrl("TCS", settings.apiBaseUrl);
-    if (!base.ok) throw new CourierRequestError(`The saved TCS API address is not allowed. ${base.error}`);
-    this.http = new CourierHttp(provider, base.url, request);
+    this.http = new CourierHttp(provider, courierApiBase(this.provider, settings.apiBaseUrl), request);
   }
 
   private field(key: string) {

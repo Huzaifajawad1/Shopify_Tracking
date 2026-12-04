@@ -1,13 +1,12 @@
 import type { ShipmentStatus } from "../../logistics/shipment-status";
-import { CourierHttp, CourierRequestError, cleanReference } from "../http.server";
+import { CourierHttp, CourierRequestError, cleanReference, courierApiBase } from "../http.server";
 import type {
-  CourierConnector, CourierTrackingEvent, CourierTrackingResult,
+  CourierConnector, CourierSettings, CourierTrackingEvent, CourierTrackingResult,
 } from "../types";
 import { parsePakistanDateTime } from "./pk-datetime";
 
 // Secondary evidence only: unauthenticated probe plus an open-source tracking plugin. No vendor
 // document found. https://github.com/HuzaifaIrfan-Web/callcourier_com_pk-api-plugin
-const api = "https://cod.callcourier.com.pk/api/CallCourier/";
 const provider = "Call Courier";
 
 // Only values seen in the wild are mapped. Everything else stays unmapped with its raw text.
@@ -33,9 +32,9 @@ export class CallCourierConnector implements CourierConnector {
   readonly provider = "CALL_COURIER" as const;
   private readonly http: CourierHttp;
 
-  // Credentials and settings are accepted for the registry contract but unused: the endpoint is public.
-  constructor(_credentials?: Record<string, string>, request: typeof fetch = fetch) {
-    this.http = new CourierHttp(provider, api, request);
+  // The public tracking endpoint takes no credentials.
+  constructor(_credentials?: Record<string, string>, request: typeof fetch = fetch, settings: CourierSettings = {}) {
+    this.http = new CourierHttp(provider, courierApiBase(this.provider, settings.apiBaseUrl), request);
   }
 
   /** Reachability only. The tracking endpoint takes no credentials, so this cannot verify an account. */

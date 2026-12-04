@@ -13,12 +13,12 @@ export type AdapterFactory = (
   credentials: CourierCredentials, request: typeof fetch, settings: CourierSettings,
 ) => CourierConnector;
 
-// Adapter hook: add one line per provider, `PROVIDER: (c, request) => new XConnector(c, request)`.
+// Adapter hook: add one line per provider, `PROVIDER: (c, request, settings) => new XConnector(c, request, settings)`.
 // A provider without an entry has no direct API and falls back to the portal batch.
 export const adapterFactories: Partial<Record<CourierProvider, AdapterFactory>> = {
-  POSTEX: (credentials, request) => new PostExConnector(credentials, request),
+  POSTEX: (credentials, request, settings) => new PostExConnector(credentials, request, settings),
   LEOPARDS: (credentials, request, settings) => new LeopardsConnector(credentials, request, settings),
-  CALL_COURIER: (credentials, request) => new CallCourierConnector(credentials, request),
+  CALL_COURIER: (credentials, request, settings) => new CallCourierConnector(credentials, request, settings),
   MP: (credentials, request, settings) => new MpConnector(credentials, request, settings),
   TCS: (credentials, request, settings) => new TcsConnector(credentials, request, settings),
   TRAX: (credentials, request, settings) => new TraxConnector(credentials, request, settings),

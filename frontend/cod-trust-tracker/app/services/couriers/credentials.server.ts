@@ -11,7 +11,7 @@ export function credentialContext(account: CredentialScope) {
 }
 
 function validField(field: CredentialField, value: string) {
-  if (value.length > 1024 || [...value].some((char) => char < " " || char === "\u007f")) return false;
+  if (value.length > (field.maxLength ?? 1024) || [...value].some((char) => char < " " || char === "\u007f")) return false;
   return field.pattern ? new RegExp(`^(?:${field.pattern})$`).test(value) : value.length > 0;
 }
 
@@ -29,6 +29,9 @@ export function validateCredentials(provider: string, input: Record<string, stri
       throw new LogisticsInputError(`The ${name} ${field.label.toLowerCase()} is not in a valid format.`);
     }
     result[field.key] = value;
+  }
+  if (provider === "TCS" && !result.bearerToken && !(result.clientId && result.clientSecret)) {
+    throw new LogisticsInputError("Enter a TCS bearer token or both the client ID and client secret.");
   }
   return result;
 }

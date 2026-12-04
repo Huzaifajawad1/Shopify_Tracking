@@ -1,5 +1,5 @@
 import type { ShipmentStatus } from "../../logistics/shipment-status";
-import { CourierHttp, CourierRequestError, asRecord, cleanReference } from "../http.server";
+import { CourierHttp, CourierRequestError, asRecord, cleanReference, courierApiBase } from "../http.server";
 import { minorToWholeRupees } from "../money";
 import type {
   CourierBookingRequest, CourierBookingResult, CourierCity, CourierConnector, CourierPaymentResult,
@@ -9,7 +9,6 @@ import { pakistanMobile, parsePakistanDateTime, safeCourierMessage } from "./pk-
 
 // Leopards eCom Merchant API V2 (vendor PDF, "API Documentation Version 2.0").
 // https://github.com/arhumayunarain/shopify-courier-tracking/blob/main/Doc/eCom-Merchant-APIs-V2.pdf
-const api = "https://merchantapi.leopardscourier.com/api/";
 const provider = "Leopards";
 const format = "/format/json/";
 // The guide gives no tracking limit (50 CNs for payment, charges and EPOD), so stay conservative.
@@ -46,7 +45,7 @@ export class LeopardsConnector implements CourierConnector {
   constructor(
     credentials: Record<string, string>, request: typeof fetch = fetch, private readonly settings: CourierSettings = {},
   ) {
-    this.http = new CourierHttp(provider, api, request);
+    this.http = new CourierHttp(provider, courierApiBase(this.provider, settings.apiBaseUrl), request);
     this.auth = { api_key: credentials.apiKey ?? "", api_password: credentials.apiPassword ?? "" };
   }
 

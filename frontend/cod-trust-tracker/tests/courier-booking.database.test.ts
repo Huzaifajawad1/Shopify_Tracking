@@ -138,7 +138,9 @@ test("API booking is idempotent, scoped, never retries unclear calls and stores 
       shop, accountId: account.id, orderId: stuck.id, idempotencyKey: randomUUID(), requestChecksum: "x", createdBy: actor,
     } });
     assert.equal(await sweepStaleBookingAttempts(new Date(), { shops: [shop] }), 0);
-    await db.$executeRaw`UPDATE "CourierBookingAttempt" SET "updatedAt" = now() - interval '11 minutes' WHERE "id" = ${stale.id}`;
+    await db.courierBookingAttempt.update({
+      where: { id: stale.id }, data: { updatedAt: new Date(stale.updatedAt.getTime() - 11 * 60_000) },
+    });
     assert.equal(await sweepStaleBookingAttempts(new Date(), { shops: [shop] }), 1);
     assert.equal((await db.courierBookingAttempt.findUniqueOrThrow({ where: { id: stale.id } })).state, "REVIEW");
 

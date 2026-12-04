@@ -95,7 +95,7 @@ export type CourierSettings = {
   serviceType?: string;
   defaultWeightGrams?: number;
   shipperProfileId?: string;
-  /** TCS and Trax only: an allow-listed API address (test environment). Blank or absent means production. */
+  /** Allow-listed address for this account's API environment. Absent means production. */
   apiBaseUrl?: string;
   autoFulfill?: boolean;
 };

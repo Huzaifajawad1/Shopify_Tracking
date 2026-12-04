@@ -4,13 +4,14 @@ export type CredentialField = {
   key: string;
   label: string;
   secret: boolean;
+  maxLength?: number;
   /** Regular expression source the whole value must match. */
   pattern?: string;
   help?: string;
   optional?: boolean;
 };
 
-export const settingKeys = ["originCity", "serviceType", "defaultWeightGrams", "shipperProfileId", "apiBaseUrl"] as const;
+export const settingKeys = ["originCity", "serviceType", "defaultWeightGrams", "shipperProfileId"] as const;
 export type SettingKey = (typeof settingKeys)[number];
 
 export type ApiEvidence = "official" | "secondary" | "none";
@@ -48,7 +49,6 @@ const login = (): CredentialField[] => [
   { key: "password", label: "Password", secret: true },
 ];
 const allSettings: readonly SettingKey[] = ["originCity", "serviceType", "defaultWeightGrams", "shipperProfileId"];
-const settingsWithApiBase: readonly SettingKey[] = [...allSettings, "apiBaseUrl"];
 const none: readonly CourierCapability[] = [];
 
 function entry(
@@ -63,7 +63,6 @@ function entry(
 }
 
 const regional = "https://apps.shopify.com/";
-const tcsHelp = "This TCS connector is unverified until a test booking succeeds on your account.";
 const traxHelp = "This Trax connector is unverified until a test booking succeeds on your account.";
 
 // Credential field lists below are best-known placeholders. Adapter authors finalize them
@@ -88,18 +87,15 @@ export const courierProviders = {
     supportUrl: "https://postex.pk/contact-us",
   }),
   TCS: entry("TCS", "https://envio.tcscourier.com/", [
-    { key: "bearerToken", label: "Bearer token (or use client ID and secret)", secret: true, optional: true, pattern: "[!-~]{1,4096}", help: tcsHelp },
-    { key: "clientId", label: "Client ID", secret: false, optional: true, pattern: "[!-~]{1,256}", help: tcsHelp },
-    { key: "clientSecret", label: "Client secret", secret: true, optional: true, pattern: "[!-~]{1,256}", help: tcsHelp },
-    { key: "username", label: "eCom username", secret: false, pattern: "[ -~]{1,200}", help: tcsHelp },
-    { key: "password", label: "eCom password", secret: true, pattern: "[ -~]{1,200}", help: tcsHelp },
-    { key: "customerNo", label: "Customer number", secret: false, pattern: "[A-Za-z0-9-]{1,40}", help: tcsHelp },
-    { key: "accountNo", label: "TCS account number", secret: false, pattern: "[A-Za-z0-9-]{1,40}", help: tcsHelp },
-    { key: "costCenterCode", label: "Cost centre code", secret: false, pattern: "[A-Za-z0-9-]{1,40}", help: tcsHelp },
+    { key: "bearerToken", label: "Bearer token (or use client ID and secret)", secret: true, optional: true, pattern: "[!-~]{1,4096}", maxLength: 4096 },
+    { key: "clientId", label: "Client ID", secret: false, optional: true, pattern: "[!-~]{1,256}" },
+    { key: "clientSecret", label: "Client secret", secret: true, optional: true, pattern: "[!-~]{1,256}" },
+    { key: "username", label: "eCom username", secret: false, pattern: "[ -~]{1,200}", help: "Use the e-commerce credentials issued for the TCS Envio COD API." },
+    { key: "password", label: "eCom password", secret: true, pattern: "[ -~]{1,200}" },
+    { key: "customerNo", label: "Customer number", secret: false, pattern: "[A-Za-z0-9-]{1,40}", help: "Used to check remittance status for your consignments." },
   ], {
     trackingPortal: "https://www.tcsexpress.com/track",
     capabilities: ["label", "payments"],
-    settingsFields: settingsWithApiBase,
     apiEvidence: "secondary",
     // TCS's own COD API User Guide (checked 2026-12-02). Its hosts and the auth, token, label and payment routes match this connector.
     // The evidence level stays "secondary" until the founder's account passes a UAT check.
@@ -125,7 +121,6 @@ export const courierProviders = {
     { key: "defaultEmail", label: "Email for consignees", secret: false, optional: true, pattern: "[^\\s@]{1,64}@[^\\s@]{1,190}", help: `${traxHelp} Trax appears to require a consignee email, and Shopify orders may have none.` },
   ], {
     capabilities: ["book", "cancel", "track", "label", "cities"],
-    settingsFields: settingsWithApiBase,
     apiEvidence: "secondary",
     // No official Sonic API document is public (checked 2026-12-02). The vendor PDF is only on Scribd and in third-party code.
     sourceUrl: "https://github.com/scientist444/battery-hub",
@@ -146,7 +141,7 @@ export const courierProviders = {
     supportUrl: "https://www.mulphilog.com/contact-us",
   }),
   // Public tracking endpoint needs no credentials. The login ID is kept optional for the account record only.
-  CALL_COURIER: entry("Call Courier", "", [
+  CALL_COURIER: entry("Call Courier", "https://cod.callcourier.com.pk/Login", [
     { key: "loginId", label: "Login ID (optional, not needed for tracking)", secret: false, optional: true },
   ], {
     capabilities: ["track"],
@@ -205,7 +200,7 @@ export type CourierProvider = keyof typeof courierProviders;
 /**
  * Signup pages linked from each courier's own website (checked 2026-12-02). TCS, M&P and Tranzo are not confirmed to load a
  * readable form: tcsexpress.com/ecom and portal.tranzo.pk render in JavaScript, and the M&P page is its COD corporate page.
- * BlueEx, Swyft, Daewoo FastEx, Rider, Call Courier and Pakistan Post publish no signup page, so they are left out.
+ * BlueEx, Swyft, Daewoo FastEx, Rider, Call Courier and Pakistan Post have no confirmed signup page in this list.
  */
 export const courierSignupLinks = [
   { provider: "POSTEX", url: "https://postex.pk/signup" },
@@ -248,11 +243,14 @@ export function isTrackingInterval(value: number): value is (typeof trackingInte
 }
 
 /**
- * Documented API hosts per provider, for the per-account API address override (UAT or test environment).
- * Sources: TCS sandbox devconnect and production ociconnect (docs/research/courier-apis-major.md section 4, secondary);
- * Trax live sonic.pk and testing app.sonic.pk (same file, section 5, secondary). The default is always production.
+ * API bases used by the supported adapters. Additional environments need a provider-specific
+ * contract. See docs/research/courier-live-readiness.md for the source and caveats for each.
  */
 export const apiBaseOverrides = {
+  POSTEX: { production: "https://api.postex.pk/services/integration/api/order/", hosts: ["api.postex.pk"], path: "/services/integration/api/order/" },
+  LEOPARDS: { production: "https://merchantapi.leopardscourier.com/api/", hosts: ["merchantapi.leopardscourier.com"], path: "/api/" },
+  MP: { production: "https://mnpcourier.com/mycodapi/api/", hosts: ["mnpcourier.com"], path: "/mycodapi/api/" },
+  CALL_COURIER: { production: "https://cod.callcourier.com.pk/api/CallCourier/", hosts: ["cod.callcourier.com.pk"], path: "/api/CallCourier/" },
   TCS: { production: "https://ociconnect.tcscourier.com/", hosts: ["ociconnect.tcscourier.com", "devconnect.tcscourier.com"], path: "/" },
   TRAX: { production: "https://sonic.pk/api/", hosts: ["sonic.pk", "app.sonic.pk"], path: "/api/" },
 } as const satisfies Partial<Record<CourierProvider, { production: string; hosts: readonly string[]; path: string }>>;
@@ -263,9 +261,11 @@ export type ApiBaseResult = { ok: true; url: string } | { ok: false; error: stri
 export function normalizeApiBaseUrl(provider: string, input: string | undefined): ApiBaseResult {
   if (!Object.hasOwn(apiBaseOverrides, provider)) return { ok: false, error: "This courier has no API address setting." };
   const rule = apiBaseOverrides[provider as keyof typeof apiBaseOverrides];
+  const refuse = { ok: false, error: `Enter an https address on ${rule.hosts.join(" or ")}, for example ${rule.production}` } as const;
+  if (input !== undefined && typeof input !== "string") return refuse;
   const text = (input ?? "").trim();
   if (!text) return { ok: true, url: rule.production };
-  const refuse = { ok: false, error: `Enter an https address on ${rule.hosts.join(" or ")}, for example ${rule.production}` } as const;
+  if (!/^https:\/\//i.test(text) || /[\s\\?#]/.test(text)) return refuse;
   let url: URL;
   try {
     url = new URL(text);

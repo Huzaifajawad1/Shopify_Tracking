@@ -6,7 +6,7 @@ import { courierProviders } from "../../app/services/couriers/providers";
 
 const credentials = {
   bearerToken: "bearer-secret-token", username: "ecom-user", password: "ecom-pass-1",
-  customerNo: "C100", accountNo: "A100", costCenterCode: "01",
+  customerNo: "C100",
 };
 
 type Call = { url: URL; auth: string | null };
@@ -24,11 +24,12 @@ function connector(respond: (call: Call) => Response, creds: Record<string, stri
 const ecomToken = (call: Call) => call.url.pathname.endsWith("authentication/token")
   ? Response.json({ accesstoken: "ecom-token-1", expiry: "x" }) : undefined;
 
-test("TCS is secondary evidence with visible help on every credential field", () => {
+test("TCS asks for credentials used by label and payment operations", () => {
   const entry = courierProviders.TCS;
   assert.equal(entry.apiEvidence, "secondary");
   assert.deepEqual([...entry.capabilities], ["label", "payments"]);
-  assert.ok(entry.credentialFields.every((field) => /unverified/.test(field.help ?? "")));
+  assert.deepEqual(entry.credentialFields.map((field) => field.key), ["bearerToken", "clientId", "clientSecret", "username", "password", "customerNo"]);
+  assert.match(entry.credentialFields.find((field) => field.key === "username")?.help ?? "", /Envio COD API/);
 });
 
 test("TCS signs in with both token layers", async () => {
@@ -42,7 +43,7 @@ test("TCS signs in with both token layers", async () => {
 test("TCS fetches the bearer token from client credentials when none is stored", async () => {
   const { tcs, calls } = connector((call) => call.url.pathname === "/auth/api/auth"
     ? Response.json({ result: { accessToken: "jwt-1", expiry: "x" } }) : ecomToken(call)!,
-  { username: "u", password: "p", customerNo: "C", accountNo: "A", costCenterCode: "01", clientId: "cid", clientSecret: "csec" });
+  { username: "u", password: "p", customerNo: "C", clientId: "cid", clientSecret: "csec" });
   await tcs.checkConnection();
   assert.equal(calls[1].auth, "Bearer jwt-1");
 });

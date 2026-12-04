@@ -4,10 +4,9 @@ import { TcsConnector } from "../../app/services/couriers/adapters/tcs.server";
 import { TraxConnector } from "../../app/services/couriers/adapters/trax.server";
 import { CourierRequestError } from "../../app/services/couriers/http.server";
 import {
-  courierProviders, courierSignupLinks, normalizeApiBaseUrl,
+  apiBaseOverrides, courierProviders, courierSignupLinks, normalizeApiBaseUrl,
 } from "../../app/services/couriers/providers";
 import { adapterFactories } from "../../app/services/couriers/registry.server";
-import { parseSettings } from "../../app/services/logistics/courier-accounts.server";
 
 function recorder(reply: () => Response) {
   const urls: URL[] = [];
@@ -23,12 +22,18 @@ test("normalizeApiBaseUrl defaults to production and accepts only documented hos
   assert.deepEqual(normalizeApiBaseUrl("TRAX", "https://app.sonic.pk/api"), { ok: true, url: "https://app.sonic.pk/api/" });
   assert.deepEqual(normalizeApiBaseUrl("TCS", undefined), { ok: true, url: "https://ociconnect.tcscourier.com/" });
   assert.deepEqual(normalizeApiBaseUrl("TCS", " https://devconnect.tcscourier.com "), { ok: true, url: "https://devconnect.tcscourier.com/" });
+  for (const [provider, { production }] of Object.entries(apiBaseOverrides)) {
+    assert.deepEqual(normalizeApiBaseUrl(provider, undefined), { ok: true, url: production });
+    assert.deepEqual(normalizeApiBaseUrl(provider, production.slice(0, -1)), { ok: true, url: production });
+  }
   for (const [provider, bad] of [
     ["TRAX", "https://evil.example/api/"], ["TRAX", "http://sonic.pk/api/"], ["TRAX", "https://sonic.pk.evil.example/api/"],
     ["TRAX", "https://sonic.pk@evil.example/api/"], ["TRAX", "https://user:pw@sonic.pk/api/"], ["TRAX", "https://sonic.pk:8443/api/"],
     ["TRAX", "https://sonic.pk/other/"], ["TRAX", "https://sonic.pk/api/?x=1"], ["TRAX", "https://sonic.pk/api/#x"],
     ["TRAX", "https://devconnect.tcscourier.com/"], ["TRAX", "not a url"], ["TCS", "https://sonic.pk/"],
     ["TCS", "https://ociconnect.tcscourier.com/auth/"], ["POSTEX", "https://merchant.postex.pk/"],
+    ["TCS", "https://ociconnect.tcscourier.com/?"], ["TRAX", "https://sonic.pk/api/#"],
+    ["BLUEEX", "https://app.blue-ex.com/"],
   ] as const) {
     assert.equal(normalizeApiBaseUrl(provider, bad).ok, false, `${provider} ${bad}`);
   }
@@ -55,17 +60,11 @@ test("a stored foreign host is refused before any request, never silently replac
   assert.throws(() => new TraxConnector({ apiKey: "k" }, never.request, { apiBaseUrl: "https://evil.example/api/" }), CourierRequestError);
   assert.throws(() => new TcsConnector({}, never.request, { apiBaseUrl: "https://evil.example/" }), CourierRequestError);
   assert.equal(never.urls.length, 0);
-  const factory = adapterFactories.TCS!;
-  assert.throws(() => factory({}, never.request, { apiBaseUrl: "https://evil.example/" }), /not allowed/);
-});
-
-test("saving settings rejects a foreign host and ignores the field for other couriers", () => {
-  assert.throws(() => parseSettings("TRAX", { apiBaseUrl: "https://evil.example/api/" }), /https address/);
-  assert.equal(parseSettings("TRAX", { apiBaseUrl: "https://app.sonic.pk/api" }).apiBaseUrl, "https://app.sonic.pk/api/");
-  assert.equal(parseSettings("TRAX", {}).apiBaseUrl, undefined);
-  assert.equal(parseSettings("POSTEX", { apiBaseUrl: "https://evil.example/" }).apiBaseUrl, undefined);
-  assert.ok(courierProviders.TCS.settingsFields.includes("apiBaseUrl"));
-  assert.ok(!(courierProviders.POSTEX.settingsFields as readonly string[]).includes("apiBaseUrl"));
+  assert.deepEqual(Object.keys(adapterFactories).sort(), Object.keys(apiBaseOverrides).sort());
+  for (const factory of Object.values(adapterFactories)) {
+    assert.throws(() => factory({}, never.request, { apiBaseUrl: "https://evil.example/" }), /not allowed/);
+  }
+  assert.equal(never.urls.length, 0);
 });
 
 test("provider links point at the sources named in the readiness report", () => {

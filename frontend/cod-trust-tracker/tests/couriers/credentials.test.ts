@@ -32,6 +32,17 @@ test("credentials are validated against the provider's fields", () => {
   assert.deepEqual(validateCredentials("POSTEX", { token: " abc " }), { token: "abc" });
 });
 
+test("TCS credentials need either a bearer token or the client ID and secret", () => {
+  const ecom = { username: "fixture", password: "fixture", customerNo: "12" };
+  assert.throws(() => validateCredentials("TCS", ecom), /bearer token or both/);
+  assert.throws(() => validateCredentials("TCS", { ...ecom, clientId: "id" }), /bearer token or both/);
+  assert.deepEqual(validateCredentials("TCS", { ...ecom, bearerToken: "token" }), { ...ecom, bearerToken: "token" });
+  const bearerToken = "t".repeat(2048);
+  assert.deepEqual(validateCredentials("TCS", { ...ecom, bearerToken }), { ...ecom, bearerToken });
+  const client = { ...ecom, clientId: "id", clientSecret: "secret" };
+  assert.deepEqual(validateCredentials("TCS", client), client);
+});
+
 test("connectorFor builds the PostEx connector from new and legacy ciphertexts without the network", async () => {
   const requests: Headers[] = [];
   const request: typeof fetch = async (_input, init) => {

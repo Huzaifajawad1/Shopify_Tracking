@@ -1,3 +1,5 @@
+import { courierProvider, normalizeApiBaseUrl, type CourierProvider } from "./providers";
+
 const defaultTimeoutMs = 12_000;
 const defaultJsonLimit = 512_000;
 const defaultPdfLimit = 8_000_000;
@@ -15,6 +17,12 @@ export class CourierRequestError extends Error {
     this.ambiguous = options.ambiguous ?? false;
     this.status = options.status ?? null;
   }
+}
+
+export function courierApiBase(provider: CourierProvider, input: string | undefined) {
+  const base = normalizeApiBaseUrl(provider, input);
+  if (!base.ok) throw new CourierRequestError(`The saved ${courierProvider(provider).name} API address is not allowed. ${base.error}`);
+  return base.url;
 }
 
 export function asRecord(value: unknown, provider: string): Record<string, unknown> {

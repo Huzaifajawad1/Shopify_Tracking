@@ -22,8 +22,9 @@ const credentialPrefix = "cred_";
 /** Registry metadata the browser may see. Credentials are never sent back to it. */
 const providerCatalog = Object.entries(courierProviders).map(([id, provider]) => ({
   id, name: provider.name, merchantPortal: provider.merchantPortal,
+  signupUrl: courierSignupLinks.find((link) => link.provider === id)?.url ?? "",
   docsUrl: provider.docsUrl ?? "", supportUrl: provider.supportUrl ?? "", capabilities: [...provider.capabilities],
-  credentialFields: provider.credentialFields.map(({ key, label, secret, help, optional }) => ({ key, label, secret, help, optional })),
+  credentialFields: provider.credentialFields.map(({ key, label, secret, help, optional, maxLength }) => ({ key, label, secret, help, optional, maxLength })),
   settingsFields: [...provider.settingsFields], apiEvidence: provider.apiEvidence,
 }));
 
@@ -92,14 +93,17 @@ export async function action({ request }: ActionFunctionArgs) {
   }
   try {
     if (intent === "add") {
-      return { message: await addCourierAccount(shop, textField(form, "provider"), textField(form, "label"), credentialsFrom(form)) };
+      return { message: await addCourierAccount(
+        shop, textField(form, "provider"), textField(form, "label"), textField(form, "mode"), credentialsFrom(form), textField(form, "apiBaseUrl"),
+      ) };
     }
     if (intent === "pause" || intent === "resume" || intent === "check" || intent === "replace_credentials") {
-      return { message: await updateCourierAccount(shop, textField(form, "id"), intent, credentialsFrom(form)) };
+      const apiBaseUrl = form.has("apiBaseUrl") ? textField(form, "apiBaseUrl") : undefined;
+      return { message: await updateCourierAccount(shop, textField(form, "id"), intent, credentialsFrom(form), apiBaseUrl) };
     }
     if (intent === "save_settings") {
       const input: Record<string, string> = {};
-      for (const key of ["originCity", "serviceType", "defaultWeightGrams", "shipperProfileId", "apiBaseUrl", "autoFulfill"]) input[key] = textField(form, key);
+      for (const key of ["originCity", "serviceType", "defaultWeightGrams", "shipperProfileId", "autoFulfill"]) input[key] = textField(form, key);
       return { message: await saveAccountSettings(shop, textField(form, "id"), input) };
     }
     if (intent === "enable_booking" || intent === "disable_booking") {
@@ -126,19 +130,34 @@ export async function action({ request }: ActionFunctionArgs) {
 type Provider = ReturnType<typeof useLoaderData<typeof loader>>["providers"][number];
 
 function CredentialInputs({ provider }: { provider: Provider }) {
-  if (!provider.credentialFields.length) return null;
+  if (provider.id === "CALL_COURIER" || !provider.credentialFields.length) return null;
   return (
     <>
       {provider.credentialFields.map((field) => (
         <Field key={field.key} label={field.label}>
           <input
             name={`${credentialPrefix}${field.key}`} type={field.secret ? "password" : "text"}
-            autoComplete={field.secret ? "new-password" : "off"} maxLength={1024} required={!field.optional}
+            autoComplete={field.secret ? "new-password" : "off"} maxLength={field.maxLength ?? 1024} required={!field.optional}
           />
           {field.help && <span className="logistics-field-help">{field.help}</span>}
         </Field>
       ))}
     </>
+  );
+}
+
+function ApiAddressField({ provider, rule, value }: {
+  provider: string; rule: { production: string; hosts: string[] }; value?: string;
+}) {
+  const { t } = useI18n();
+  return (
+    <Field label={t("couriers.apiAddressOptional")}>
+      <input name="apiBaseUrl" type="url" maxLength={200} defaultValue={value} placeholder={rule.production} dir="ltr" />
+      <span className="logistics-field-help">
+        {t("couriers.apiAddressHelp", { name: provider, address: rule.production })}
+        {rule.hosts.length > 1 ? ` ${t("couriers.apiTestHelp", { name: provider })}` : ""}
+      </span>
+    </Field>
   );
 }
 
@@ -196,7 +215,10 @@ export default function Couriers() {
   const result = useActionData<typeof action>();
   const busy = useNavigation().state === "submitting";
   const [selected, setSelected] = useState(providers[0]?.id ?? "POSTEX");
+  const [mode, setMode] = useState("api");
   const selectedProvider = providers.find((entry) => entry.id === selected) ?? providers[0];
+  const selectedApiRule = apiBaseDefaults[selectedProvider.id];
+  const connectionMode = selectedApiRule ? mode : "manual";
   const providerFor = (id: string) => providers.find((entry) => entry.id === id) ?? providers[providers.length - 1];
 
   return (
@@ -206,43 +228,48 @@ export default function Couriers() {
         {canEdit && (
           <Card>
             <BlockStack gap="300">
-              <Text as="h2" variant="headingMd">Add courier account</Text>
-              {courierSignupLinks.map(({ provider, url }) => {
-                const courier = courierProviders[provider];
-                return (
-                  <InlineStack key={provider} gap="300">
-                    <Link url={url} external>{t("couriers.openAccount", { name: courier.name })}</Link>
-                    {courier.merchantPortal && <Link url={courier.merchantPortal} external>{t("couriers.signIn", { name: courier.name })}</Link>}
-                  </InlineStack>
-                );
-              })}
-              <BlockStack gap="100">
-                <Text as="h3" variant="headingSm">{t("couriers.linksHeading", { name: selectedProvider.name })}</Text>
-                {selectedProvider.merchantPortal || selectedProvider.docsUrl || selectedProvider.supportUrl ? (
-                  <InlineStack gap="300">
-                    {selectedProvider.merchantPortal && <Link url={selectedProvider.merchantPortal} external>{t("couriers.signIn", { name: selectedProvider.name })}</Link>}
-                    {selectedProvider.docsUrl && <Link url={selectedProvider.docsUrl} external>{t("couriers.apiDocs", { name: selectedProvider.name })}</Link>}
-                    {selectedProvider.supportUrl && <Link url={selectedProvider.supportUrl} external>{t("couriers.support", { name: selectedProvider.name })}</Link>}
-                  </InlineStack>
-                ) : <Text as="p" tone="subdued">{t("couriers.noLinks")}</Text>}
-              </BlockStack>
+              <Text as="h2" variant="headingMd">{t("couriers.connectOwn")}</Text>
+              <Text as="p" tone="subdued">{t("couriers.connectHelp")}</Text>
               <Form method="post" className="logistics-form-fields" key={selected}>
                 <input name="intent" type="hidden" value="add" />
-                <Field label="Courier">
-                  <select name="provider" value={selected} onChange={(event) => setSelected(event.target.value)}>
+                <Field label={t("couriers.courier")}>
+                  <select name="provider" value={selected} onChange={(event) => { setSelected(event.target.value); setMode("api"); }}>
                     {providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
                   </select>
                 </Field>
-                <Field label="Account label">
+                <Field label={t("couriers.accountLabel")}>
                   <input name="label" required maxLength={80} />
                 </Field>
-                {selectedProvider.capabilities.length > 0
-                  ? <CredentialInputs provider={{ ...selectedProvider, credentialFields: selectedProvider.credentialFields.map((f) => ({ ...f, optional: true })) }} />
-                  : <p className="logistics-form-wide"><Text as="span" tone="subdued">{selectedProvider.id === "SELF"
-                    ? "Your own riders deliver these parcels. Add riders and assign orders on the Riders page. No credentials are needed."
-                    : "This courier works through its portal batch and CSV imports. No credentials are needed."}</Text></p>}
-                <div className="logistics-form-wide"><CapabilityBadges provider={selectedProvider} /></div>
-                <Button submit disabled={busy} variant="primary">Add account</Button>
+                {selectedApiRule ? (
+                  <Field label={t("couriers.connectionMode")}>
+                    <select name="mode" value={connectionMode} onChange={(event) => setMode(event.target.value)}>
+                      <option value="api">{t(selectedProvider.id === "CALL_COURIER" ? "couriers.publicTracking" : "couriers.connectApi")}</option>
+                      <option value="manual">{t("couriers.portalCsv")}</option>
+                    </select>
+                  </Field>
+                ) : <input type="hidden" name="mode" value="manual" />}
+                {selectedProvider.signupUrl || selectedProvider.merchantPortal || selectedProvider.docsUrl || selectedProvider.supportUrl ? (
+                  <div className="logistics-form-wide">
+                    <InlineStack gap="300">
+                      {selectedProvider.signupUrl && <Link url={selectedProvider.signupUrl} external>{t("couriers.openAccount", { name: selectedProvider.name })}</Link>}
+                      {selectedProvider.merchantPortal && <Link url={selectedProvider.merchantPortal} external>{t("couriers.signIn", { name: selectedProvider.name })}</Link>}
+                      {selectedProvider.docsUrl && <Link url={selectedProvider.docsUrl} external>{t("couriers.apiDocs", { name: selectedProvider.name })}</Link>}
+                      {selectedProvider.supportUrl && <Link url={selectedProvider.supportUrl} external>{t("couriers.support", { name: selectedProvider.name })}</Link>}
+                    </InlineStack>
+                  </div>
+                ) : null}
+                {connectionMode === "api" && selectedApiRule ? (
+                  <>
+                    <ApiAddressField provider={selectedProvider.name} rule={selectedApiRule} />
+                    <CredentialInputs provider={selectedProvider} />
+                    <div className="logistics-form-wide"><CapabilityBadges provider={selectedProvider} /></div>
+                  </>
+                ) : <p className="logistics-form-wide"><Text as="span" tone="subdued">
+                  {t(selectedProvider.id === "SELF" ? "couriers.ownRidersHelp" : "couriers.portalCsvHelp")}
+                </Text></p>}
+                <Button submit disabled={busy} variant="primary">
+                  {t(connectionMode === "api" ? "couriers.saveConnection" : "couriers.addAccount")}
+                </Button>
               </Form>
             </BlockStack>
           </Card>
@@ -256,6 +283,8 @@ export default function Couriers() {
           const provider = providerFor(account.provider);
           const canBook = provider.capabilities.includes("book");
           const hasApi = provider.capabilities.length > 0;
+          const manual = account.connectionStatus === "MANUAL";
+          const apiRule = apiBaseDefaults[account.provider];
           const reachabilityOnly = account.provider === "CALL_COURIER";
           return (
             <Card key={account.id}>
@@ -272,13 +301,16 @@ export default function Couriers() {
                   )}
                   {account.directBookingEnabled && <Badge tone="warning">Direct booking on</Badge>}
                 </InlineStack>
-                <CapabilityBadges provider={provider} />
+                {manual && hasApi ? <Badge>{t("couriers.portalCsv")}</Badge> : <CapabilityBadges provider={provider} />}
+                {!manual && apiRule && (
+                  <Text as="p" tone="subdued">{t("couriers.apiAddress")} <bdi>{account.settings.apiBaseUrl ?? apiRule.production}</bdi></Text>
+                )}
                 {account.provider === "SELF" ? (
                   <Text as="p">Assign orders to riders on the <Link url="/app/riders">Riders page</Link>.</Text>
                 ) : (
                   <>
                     <Text as="p">
-                      {hasApi
+                      {hasApi && !manual
                         ? "Courier settlement status is separate from bank verification. Capabilities above are what this connector supports."
                         : "This account uses its courier portal for carrier actions and waybill or tracking CSVs for intake."}
                     </Text>
@@ -292,7 +324,7 @@ export default function Couriers() {
                     {reachabilityOnly ? ` · ${reachabilityLabel}` : ""}
                   </Text>
                 )}
-                {hasApi && account.provider !== "SELF" && (
+                {hasApi && !manual && (
                   <GoLiveChecklist provider={provider} account={account} recorded={checklist[account.id]} />
                 )}
                 {courier.merchantPortal && <Link url={courier.merchantPortal} external>Courier portal</Link>}
@@ -303,7 +335,7 @@ export default function Couriers() {
                       <input type="hidden" name="intent" value={account.status === "PAUSED" ? "resume" : "pause"} />
                       <Button submit disabled={busy}>{account.status === "PAUSED" ? "Resume" : "Pause"}</Button>
                     </Form>
-                    {hasApi && account.status === "ACTIVE" && account.connectionStatus !== "MANUAL" && (
+                    {hasApi && account.status === "ACTIVE" && !manual && (
                       <Form method="post">
                         <input type="hidden" name="id" value={account.id} />
                         <input type="hidden" name="intent" value="check" />
@@ -312,14 +344,15 @@ export default function Couriers() {
                     )}
                   </InlineStack>
                 )}
-                {canEdit && hasApi && (
-                  <details>
-                    <summary>{account.connectionStatus === "MANUAL" ? "Add credentials" : "Replace credentials"}</summary>
+                {canEdit && hasApi && (manual || !reachabilityOnly) && (
+                  <details key={manual ? "connect" : "rotate"}>
+                    <summary>{t(manual ? "couriers.saveConnection" : "couriers.replaceCredentials")}</summary>
                     <Form method="post" className="logistics-form-fields">
                       <input type="hidden" name="id" value={account.id} />
                       <input type="hidden" name="intent" value="replace_credentials" />
+                      {manual && apiRule && <ApiAddressField provider={courier.name} rule={apiRule} value={account.settings.apiBaseUrl} />}
                       <CredentialInputs provider={provider} />
-                      <Button submit disabled={busy}>Save credentials</Button>
+                      <Button submit disabled={busy}>{t(manual ? "couriers.saveConnection" : "couriers.saveCredentials")}</Button>
                     </Form>
                   </details>
                 )}
@@ -366,17 +399,6 @@ export default function Couriers() {
                           </select>
                         </Field>
                       )}
-                      {provider.settingsFields.includes("apiBaseUrl") && apiBaseDefaults[account.provider] && (
-                        <Field label="API address (test environment)">
-                          <input
-                            name="apiBaseUrl" maxLength={120} defaultValue={account.settings.apiBaseUrl ?? ""}
-                            placeholder={apiBaseDefaults[account.provider].production}
-                          />
-                          <span className="logistics-field-help">
-                            Leave blank for production. Only https addresses on {apiBaseDefaults[account.provider].hosts.join(" or ")} are accepted. Use a test address only when {courier.name} has given you test credentials.
-                          </span>
-                        </Field>
-                      )}
                       {canBook && (
                         <label>
                           <input type="checkbox" name="autoFulfill" defaultChecked={account.settings.autoFulfill === true} />
@@ -389,7 +411,7 @@ export default function Couriers() {
                 )}
                 {canEdit && (
                   <BlockStack gap="200">
-                    {canBook ? (
+                    {canBook && !manual ? (
                       <>
                         <Banner tone="warning">
                           Direct booking sends buyer names, phones and addresses from Shopify to {courier.name} and creates real
@@ -404,7 +426,7 @@ export default function Couriers() {
                           </Button>
                         </Form>
                       </>
-                    ) : hasApi ? (
+                    ) : hasApi && !manual ? (
                       <Text as="p" tone="subdued">Booking through the app is not available for this courier. Use the portal batch in Shipments.</Text>
                     ) : null}
                   </BlockStack>

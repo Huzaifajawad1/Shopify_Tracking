@@ -172,8 +172,7 @@ export async function readCashPosition(shop: string) {
 export async function readExpenseReport(shop: string, period: { from: string; to: string }) {
   const rows = await db.$queryRaw<{ categoryId: string; month: string; total: bigint }[]>`
     SELECT "categoryId", to_char("occurredOn", 'YYYY-MM') AS "month", SUM("amountMinor")::bigint AS "total"
-    FROM "Expense" WHERE "shop" = ${shop} AND "occurredOn" >= ${new Date(`${period.from}T00:00:00.000Z`)}
-      AND "occurredOn" <= ${new Date(`${period.to}T00:00:00.000Z`)}
+    FROM "Expense" WHERE "shop" = ${shop} AND "occurredOn" BETWEEN ${period.from}::date AND ${period.to}::date
     GROUP BY "categoryId", "month" ORDER BY "month", "categoryId"`;
   const categories = await db.expenseCategory.findMany({ where: { shop }, select: { id: true, name: true } });
   const names = new Map(categories.map((category) => [category.id, category.name]));

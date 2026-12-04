@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import db from "../../db.server";
-import { sealCredentials, validateCredentials } from "../couriers/credentials.server";
+import { sealCredentials } from "../couriers/credentials.server";
 import { CourierRequestError } from "../couriers/http.server";
 import { courierProvider, hasCapability, isCourierProvider, normalizeApiBaseUrl } from "../couriers/providers";
 import { accountSettings, connectorFor } from "../couriers/registry.server";
@@ -35,32 +35,41 @@ export function postExFor(account: AccountForConnector) {
   return connectorFor(account);
 }
 
-const credentialInput = validateCredentials;
+function connectionSettings(provider: string, apiBaseUrl: string): CourierSettings {
+  if (!apiBaseUrl) return {};
+  const base = normalizeApiBaseUrl(provider, apiBaseUrl);
+  if (!base.ok) throw new LogisticsInputError(base.error);
+  return { apiBaseUrl: base.url };
+}
 
 export async function addCourierAccount(
-  shop: string, provider: string, label: string, credentials: Record<string, string>,
+  shop: string, provider: string, label: string, mode: string, credentials: Record<string, string>, apiBaseUrl = "",
 ) {
   if (!isCourierProvider(provider)) throw new LogisticsInputError("Choose a supported courier.");
   if (!label || label.length > 80) throw new LogisticsInputError("Enter an account label of at most 80 characters.");
-  const supplied = Object.values(credentials).some((value) => value.trim());
-  const api = courierProvider(provider).capabilities.length > 0;
-  if (supplied && !api) {
+  if (mode !== "api" && mode !== "manual") throw new LogisticsInputError("Choose how to use this account.");
+  if (mode === "api" && !courierProvider(provider).capabilities.length) {
     throw new LogisticsInputError("This courier uses its portal and CSV imports in the app.");
   }
+  if (mode === "manual" && (apiBaseUrl || Object.values(credentials).some((value) => value.trim()))) {
+    throw new LogisticsInputError("Choose API connection to save an API address or credentials.");
+  }
   const id = randomUUID();
-  const tokenCiphertext = supplied ? sealCredentials({ shop, id, provider }, credentialInput(provider, credentials)) : null;
+  const settings = connectionSettings(provider, apiBaseUrl);
+  const tokenCiphertext = mode === "api" ? sealCredentials({ shop, id, provider }, credentials) : null;
   const created = await db.courierAccount.createMany({
-    data: { id, shop, provider, label, tokenCiphertext, connectionStatus: tokenCiphertext ? "CONFIGURED" : "MANUAL" },
+    data: { id, shop, provider, label, tokenCiphertext, settings, connectionStatus: tokenCiphertext ? "CONFIGURED" : "MANUAL" },
     skipDuplicates: true,
   });
   if (!created.count) throw new LogisticsInputError("An account with this label already exists for this courier.");
-  return tokenCiphertext ? "Account added. Check the connection to verify it." : "Manual courier account added.";
+  if (mode === "manual") return "Manual courier account added.";
+  return provider === "CALL_COURIER" ? "Tracking added. Check whether Call Courier is reachable." : "Account added. Check the connection to verify it.";
 }
 
 export type AccountUpdate = "pause" | "resume" | "replace_credentials" | "check";
 
 export async function updateCourierAccount(
-  shop: string, id: string, update: AccountUpdate, credentials: Record<string, string> = {},
+  shop: string, id: string, update: AccountUpdate, credentials: Record<string, string> = {}, apiBaseUrl?: string,
 ) {
   const account = await db.courierAccount.findFirst({ where: { id, shop } });
   if (!account) throw new LogisticsInputError("Choose an account from this store.");
@@ -77,13 +86,25 @@ export async function updateCourierAccount(
     if (!isCourierProvider(account.provider) || !courierProvider(account.provider).capabilities.length) {
       throw new LogisticsInputError("This courier uses its portal and CSV imports in the app.");
     }
-    await db.courierAccount.updateMany({
-      where: { id, shop },
+    // A separate account keeps sandbox and production shipment references apart.
+    if (apiBaseUrl !== undefined && account.tokenCiphertext) {
+      throw new LogisticsInputError("Add a separate courier account to use a different API address.");
+    }
+    const settings = accountSettings(account.settings);
+    if (apiBaseUrl !== undefined) {
+      delete settings.apiBaseUrl;
+      Object.assign(settings, connectionSettings(account.provider, apiBaseUrl));
+    }
+    const saved = await db.courierAccount.updateMany({
+      where: { id, shop, updatedAt: account.updatedAt, tokenCiphertext: account.tokenCiphertext },
       data: {
-        tokenCiphertext: sealCredentials(account, credentialInput(account.provider, credentials)),
+        tokenCiphertext: sealCredentials(account, credentials),
+        ...(apiBaseUrl !== undefined ? { settings } : {}),
         connectionStatus: "CONFIGURED", lastCheckedAt: null, lastError: null, directBookingEnabled: false,
       },
     });
+    if (!saved.count) throw new LogisticsInputError("The account changed. Reload the page and try again.");
+    if (account.provider === "CALL_COURIER") return "Tracking added. Check whether Call Courier is reachable.";
     return "Credentials replaced. Check the connection to verify them. Direct booking was switched off.";
   }
 
@@ -137,24 +158,24 @@ export function parseSettings(provider: string, input: Record<string, string>): 
   if (settingsFields.includes("shipperProfileId") && input.shipperProfileId) {
     settings.shipperProfileId = input.shipperProfileId;
   }
-  if (settingsFields.includes("apiBaseUrl") && input.apiBaseUrl) {
-    const base = normalizeApiBaseUrl(provider, input.apiBaseUrl);
-    if (!base.ok) throw new LogisticsInputError(base.error);
-    settings.apiBaseUrl = base.url;
-  }
   if (input.autoFulfill === "on") settings.autoFulfill = true;
   return settings;
 }
 
 export async function saveAccountSettings(shop: string, id: string, input: Record<string, string>) {
-  const account = await db.courierAccount.findFirst({ where: { id, shop }, select: { provider: true } });
+  const account = await db.courierAccount.findFirst({ where: { id, shop }, select: { provider: true, settings: true, updatedAt: true, tokenCiphertext: true } });
   if (!account) throw new LogisticsInputError("Choose an account from this store.");
   const settings = parseSettings(account.provider, input);
+  const { apiBaseUrl } = accountSettings(account.settings);
+  if (apiBaseUrl) settings.apiBaseUrl = apiBaseUrl;
   if (settings.shipperProfileId) {
     const profile = await db.shipperProfile.findFirst({ where: { shop, id: settings.shipperProfileId }, select: { id: true } });
     if (!profile) throw new LogisticsInputError("Choose a shipper profile from this store.");
   }
-  await db.courierAccount.updateMany({ where: { id, shop }, data: { settings } });
+  const saved = await db.courierAccount.updateMany({
+    where: { id, shop, updatedAt: account.updatedAt, tokenCiphertext: account.tokenCiphertext }, data: { settings },
+  });
+  if (!saved.count) throw new LogisticsInputError("The account changed. Reload the page and try again.");
   return "Courier settings saved.";
 }
 

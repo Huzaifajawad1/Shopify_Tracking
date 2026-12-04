@@ -22,7 +22,7 @@ Headline: only PostEx, Leopards, M&P have vendor docs we can read. TCS and Trax 
 Note for TCS: TCS's own developer portal (API key + product subscription, APIM style) may differ from the bearer+eCom token pair in tcs.server.ts. Treat the checkConnection result as the first real test of this.
 
 ## Live verification scripts (app UI: Courier accounts, Shipments, Labels, Courier invoices)
-General set-up: use a disposable/pilot shop. Create a shipper profile with a real origin city (Courier accounts > Add shipper profile). Add the courier account, Save credentials, then Check connection. Leave Direct booking OFF until step 2 passes. Book ONE order whose consignee is your own mobile and address, COD PKR 100-500, whole rupees.
+General set-up: use a disposable or pilot shop. In **Courier accounts**, select the carrier and **Connect through the courier API**. Have the merchant enter the credentials issued for their account and the supported API base URL if provided. A blank URL uses the provider default. Use separate account entries for UAT and production. Save the connection, then run **Check connection**. Create a shipper profile with the origin city. For a booking-capable carrier, turn on direct booking after its connection and city checks pass. Test one order using your own mobile and address and a whole-rupee COD amount of PKR 100–500. Confirm the parcel in the courier portal before bulk use. Call Courier offers public tracking and its check confirms reachability.
 
 ### PostEx
 1. Check connection (calls get-operational-city). Expect VERIFIED. Failure: "PostEx did not authorize this merchant account" (bad token) or "did not return an operational city list".

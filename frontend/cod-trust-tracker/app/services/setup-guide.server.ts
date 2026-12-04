@@ -55,7 +55,7 @@ export async function readSetupFacts(shop: string, granted: readonly string[]): 
   return {
     codOrders, codAliases: settings?.codAliases.length ?? 0, unmappedGateways: unmapped,
     accounts: {
-      total: couriers.length, verified: couriers.filter((a) => a.connectionStatus === "VERIFIED").length,
+      total: couriers.length, verified: couriers.filter((account) => account.provider !== "CALL_COURIER" && account.connectionStatus === "VERIFIED").length,
       withOriginCity: couriers.filter((a) => originCity(a.settings)).length,
     },
     shipperProfiles: profiles, labelSettingsSaved: labels > 0, trackingBrandSaved: brand !== null, lookupEnabled: brand?.lookupEnabled ?? false,

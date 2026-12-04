@@ -1,7 +1,6 @@
 import type { ShipmentStatus } from "../../logistics/shipment-status";
-import { CourierHttp, CourierRequestError, asRecord, cleanReference } from "../http.server";
+import { CourierHttp, CourierRequestError, asRecord, cleanReference, courierApiBase } from "../http.server";
 import { minorToWholeRupees } from "../money";
-import { normalizeApiBaseUrl } from "../providers";
 import type {
   CourierBookingRequest, CourierBookingResult, CourierCity, CourierConnector, CourierSettings,
   CourierTrackingEvent, CourierTrackingResult,
@@ -46,9 +45,7 @@ export class TraxConnector implements CourierConnector {
   ) {
     const apiKey = credentials.apiKey?.trim() ?? "";
     this.secrets = [apiKey].filter(Boolean);
-    const base = normalizeApiBaseUrl("TRAX", settings.apiBaseUrl);
-    if (!base.ok) throw new CourierRequestError(`The saved Trax API address is not allowed. ${base.error}`);
-    this.http = new CourierHttp(provider, base.url, request, { authorization: apiKey });
+    this.http = new CourierHttp(provider, courierApiBase(this.provider, settings.apiBaseUrl), request, { authorization: apiKey });
   }
 
   private safeMessage(value: unknown, fallback: string) {

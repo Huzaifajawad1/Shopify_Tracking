@@ -1,17 +1,47 @@
 import { defineMessages } from "../define";
 
-// Courier accounts page links. Courier names stay in Latin script. Links open the courier's own website in a new tab.
+// Courier connection form. Courier names stay in Latin script.
 export const couriers = defineMessages(
   {
     openAccount: "Open an account with {name}", signIn: "Sign in to {name}", apiDocs: "{name} API documentation",
-    support: "{name} support", linksHeading: "Official links for {name}", noLinks: "No official links are confirmed for this courier yet.",
+    support: "{name} support",
+    connectOwn: "Connect your own courier account",
+    connectHelp: "Choose a courier and use the API details from your account with them. Add another account for each courier or test environment you use.",
+    courier: "Courier", accountLabel: "Account label", connectionMode: "How you use this account",
+    connectApi: "Connect through the courier API", publicTracking: "Use public tracking", portalCsv: "Courier portal and CSV",
+    portalCsvHelp: "Book in your courier portal and import tracking numbers or shipment updates by CSV.",
+    ownRidersHelp: "Add and assign your delivery team on the Riders page.",
+    apiAddress: "API address", apiAddressOptional: "API address (optional)",
+    apiAddressHelp: "Paste the API base URL provided by {name}. The default is {address}.",
+    apiTestHelp: "Use test credentials with the test address issued by {name}.",
+    saveConnection: "Save API connection", addAccount: "Add account", replaceCredentials: "Replace credentials", saveCredentials: "Save credentials",
   },
   {
     openAccount: "{name} اکاؤنٹ کھولیں", signIn: "{name} میں سائن ان کریں", apiDocs: "{name} API کی دستاویز",
-    support: "{name} سپورٹ", linksHeading: "{name} کے سرکاری لنکس", noLinks: "اس کورئیر کے سرکاری لنکس ابھی تصدیق شدہ نہیں ہیں۔",
+    support: "{name} سپورٹ",
+    connectOwn: "اپنا کورئیر اکاؤنٹ منسلک کریں",
+    connectHelp: "کورئیر منتخب کریں اور اسی کورئیر کے ساتھ اپنے اکاؤنٹ کی API تفصیلات استعمال کریں۔ ہر کورئیر یا ٹیسٹ ماحول کے لیے الگ اکاؤنٹ شامل کریں۔",
+    courier: "کورئیر", accountLabel: "اکاؤنٹ کا نام", connectionMode: "اکاؤنٹ استعمال کرنے کا طریقہ",
+    connectApi: "کورئیر کی API سے منسلک کریں", publicTracking: "عوامی ٹریکنگ استعمال کریں", portalCsv: "کورئیر پورٹل اور CSV",
+    portalCsvHelp: "کورئیر کے پورٹل میں بکنگ کریں اور ٹریکنگ نمبر یا شپمنٹ کی تازہ معلومات CSV سے درآمد کریں۔",
+    ownRidersHelp: "رائیڈرز کے صفحے پر اپنی ڈیلیوری ٹیم شامل کریں اور کام تفویض کریں۔",
+    apiAddress: "API کا پتہ", apiAddressOptional: "API کا پتہ (اختیاری)",
+    apiAddressHelp: "{name} کا دیا ہوا API کا بنیادی پتہ درج کریں۔ پہلے سے طے شدہ پتہ {address} ہے۔",
+    apiTestHelp: "{name} کے دیے ہوئے ٹیسٹ پتے کے ساتھ ٹیسٹ کی اسناد استعمال کریں۔",
+    saveConnection: "API کنکشن محفوظ کریں", addAccount: "اکاؤنٹ شامل کریں", replaceCredentials: "اسناد تبدیل کریں", saveCredentials: "اسناد محفوظ کریں",
   },
   {
     openAccount: "{name} account kholain", signIn: "{name} mein sign in karain", apiDocs: "{name} API ki documentation",
-    support: "{name} support", linksHeading: "{name} ke sarkari links", noLinks: "Is courier ke sarkari links abhi tasdeeq shuda nahin hain.",
+    support: "{name} support",
+    connectOwn: "Apna courier account connect karein",
+    connectHelp: "Courier chunein aur us ke saath apne account ki API details istemal karein. Har courier ya test environment ke liye alag account shamil karein.",
+    courier: "Courier", accountLabel: "Account ka naam", connectionMode: "Account istemal karne ka tareeqa",
+    connectApi: "Courier API se connect karein", publicTracking: "Public tracking istemal karein", portalCsv: "Courier portal aur CSV",
+    portalCsvHelp: "Courier portal mein booking karein aur tracking numbers ya shipment updates CSV se import karein.",
+    ownRidersHelp: "Riders page par apni delivery team shamil karein aur kaam assign karein.",
+    apiAddress: "API ka pata", apiAddressOptional: "API ka pata (ikhtiyari)",
+    apiAddressHelp: "{name} ka diya hua API base URL paste karein. Default pata {address} hai.",
+    apiTestHelp: "{name} ke diye hue test pate ke saath test credentials istemal karein.",
+    saveConnection: "API connection save karein", addAccount: "Account shamil karein", replaceCredentials: "Credentials badlein", saveCredentials: "Credentials save karein",
   },
 );

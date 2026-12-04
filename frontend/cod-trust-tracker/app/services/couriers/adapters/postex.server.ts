@@ -1,15 +1,14 @@
 import type { ShipmentStatus } from "../../logistics/shipment-status";
-import { CourierHttp, CourierRequestError, asRecord, cleanReference } from "../http.server";
+import { CourierHttp, CourierRequestError, asRecord, cleanReference, courierApiBase } from "../http.server";
 import { minorToWholeRupees } from "../money";
 import type {
   CourierBookingRequest, CourierBookingResult, CourierCity, CourierConnector, CourierPaymentResult,
-  CourierTrackingResult,
+  CourierSettings, CourierTrackingResult,
 } from "../types";
 import { pakistanMobile, safeCourierMessage } from "./pk-datetime";
 
 // PostEx Merchant API Integration Guide v4.1.9, §§3.1, 3.8, 3.10, 3.14.
 // https://www.scribd.com/document/709743090/PostEx-COD-API-Integration-Guide-V4-1-9-1
-const api = "https://api.postex.pk/services/integration/api/order/";
 
 const postExStatuses: Record<string, ShipmentStatus> = {
   unbooked: "BOOKED",
@@ -57,9 +56,9 @@ export class PostExConnector implements CourierConnector {
   private readonly storeAddressCode: string | undefined;
 
   /** Accepts a bare token (legacy) or the credential record `{ token, pickupAddressCode?, storeAddressCode? }`. */
-  constructor(credentials: string | Record<string, string>, request: typeof fetch = fetch) {
+  constructor(credentials: string | Record<string, string>, request: typeof fetch = fetch, settings: CourierSettings = {}) {
     const record = typeof credentials === "string" ? { token: credentials } : credentials;
-    this.http = new CourierHttp(provider, api, request, { token: record.token ?? "" });
+    this.http = new CourierHttp(provider, courierApiBase(this.provider, settings.apiBaseUrl), request, { token: record.token ?? "" });
     this.pickupAddressCode = record.pickupAddressCode?.trim() || undefined;
     this.storeAddressCode = record.storeAddressCode?.trim() || undefined;
   }

@@ -1,5 +1,5 @@
 import type { ShipmentStatus } from "../../logistics/shipment-status";
-import { CourierHttp, CourierRequestError, asRecord, cleanReference } from "../http.server";
+import { CourierHttp, CourierRequestError, asRecord, cleanReference, courierApiBase } from "../http.server";
 import { minorToWholeRupees } from "../money";
 import type {
   CourierBookingRequest, CourierBookingResult, CourierCity, CourierConnector, CourierSettings,
@@ -9,7 +9,6 @@ import type {
 // M&P (Mulphilog) COD API Manual 2025022404 and the vendor Swagger (title "Cod", v1).
 // Swagger UI: https://mnpcourier.com/mycodapi/swagger. Booking, void, reports and bulk tracking
 // live on mnpcourier.com; single-consignment tracking is documented on tracking.mulphilog.com.pk.
-const apiBase = "https://mnpcourier.com/mycodapi/api/";
 const trackingBase = "https://tracking.mulphilog.com.pk/api/";
 const provider = "M&P";
 
@@ -126,7 +125,7 @@ export class MpConnector implements CourierConnector {
     request: typeof fetch = fetch,
     private readonly settings: CourierSettings = {},
   ) {
-    this.http = new CourierHttp(provider, apiBase, request);
+    this.http = new CourierHttp(provider, courierApiBase(this.provider, settings.apiBaseUrl), request);
     this.trackingHttp = new CourierHttp(provider, trackingBase, request);
   }
 
